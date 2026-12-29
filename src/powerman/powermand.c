@@ -36,7 +36,6 @@
 #include "client.h"
 #include "error.h"
 #include "debug.h"
-#include "hprintf.h"
 #include "powerman.h"
 
 /* prototypes */
@@ -108,8 +107,8 @@ int main(int argc, char **argv)
         err_exit (true, "could not create pipe for exit signaling");
 
     if (!config_filename)
-        config_filename = hsprintf("%s/%s/%s", X_SYSCONFDIR,
-                                   "powerman", "powerman.conf");
+        config_filename = xasprintf("%s/%s/%s", X_SYSCONFDIR,
+                                    "powerman", "powerman.conf");
 
     dev_init(short_circuit_delay);
     cli_init();

@@ -65,7 +65,6 @@
 #include "error.h"
 #include "debug.h"
 #include "client_proto.h"
-#include "hprintf.h"
 #include "xtime.h"
 
 /* ExecCtx's are the state for the execution of a block of statements.
@@ -1271,7 +1270,7 @@ static bool _process_send(Device *dev, Action *act, ExecCtx *e)
 
                 hostlist_sort(hl);
                 names = _xhostlist_ranged_string(hl);
-                str = hsprintf(e->cur->u.send.fmt, names);
+                str = xasprintf(e->cur->u.send.fmt, names);
                 xfree (names);
             range_cleanup:
                 if (itr)
@@ -1281,11 +1280,11 @@ static bool _process_send(Device *dev, Action *act, ExecCtx *e)
             }
             else {
                 Plug *plug = list_peek(e->plugs);
-                str = hsprintf(e->cur->u.send.fmt, (plug->name ? plug->name : "[unresolved]"));
+                str = xasprintf(e->cur->u.send.fmt, (plug->name ? plug->name : "[unresolved]"));
             }
         }
         else
-            str = hsprintf(e->cur->u.send.fmt, NULL);
+            str = xasprintf(e->cur->u.send.fmt, NULL);
 
         if (str) {
             written = cbuf_write(dev->to, str, strlen(str), &dropped);
