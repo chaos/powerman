@@ -18,5 +18,8 @@ AC_DEFUN([AC_SNMPPOWER],
   AS_IF([test "x$with_snmppower" = "xyes" && test "x$ac_cv_header_net_snmp_net_snmp_config_h" = "xno" -o "x$ac_cv_lib_snmp_init_snmp" = "xno"], [
     AC_MSG_ERROR([could not find snmp library for snmppower])
   ])
+  AS_IF([test "x$with_snmppower" = "xyes"], [
+    AC_DEFINE([WITH_SNMPPOWER], [1], [Define if building snmppower])
+  ])
   AM_CONDITIONAL(WITH_SNMPPOWER, [test "x$with_snmppower" = "xyes"])
 ])

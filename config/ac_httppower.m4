@@ -18,5 +18,8 @@ AC_DEFUN([AC_HTTPPOWER],
   AS_IF([test "x$with_httppower" = "xyes" && test "x$ac_cv_header_curl_curl_h" = "xno" -o "x$ac_cv_lib_curl_curl_easy_setopt" = "xno"], [
     AC_MSG_ERROR([could not find curl library for httppower])
   ])
+  AS_IF([test "x$with_httppower" = "xyes"], [
+    AC_DEFINE([WITH_HTTPPOWER], [1], [Define if building httppower])
+  ])
   AM_CONDITIONAL(WITH_HTTPPOWER, [test "x$with_httppower" = "xyes"])
 ])

@@ -31,6 +31,9 @@ Provide a synopsis of the command options.
 .TP
 .I "-V, --version"
 Display the powerman version number and exit.
+A second line lists optional components that were enabled when
+powerman was configured, for example
+.BR "buildopts +redfishpower+httppower" .
 
 .SH "FILES"
 @X_SBINDIR@/powermand
