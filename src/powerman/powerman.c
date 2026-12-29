@@ -13,6 +13,7 @@
 #endif
 #include <stdio.h>
 #include <string.h>
+#include <stdarg.h>
 #include <getopt.h>
 #if HAVE_GENDERS_H
 #include <genders.h>
@@ -37,7 +38,6 @@
 #include "debug.h"
 #include "argv.h"
 #include "fdutil.h"
-#include "hprintf.h"
 #include "argv.h"
 #include "list.h"
 
@@ -53,6 +53,8 @@ static void _expect(int fd, char *str);
 static int  _process_response(int fd);
 static void _process_version(int fd);
 static void _set_command (const char **command, const char *value);
+static void _server_printf(int fd, const char *fmt, ...)
+    __attribute__ ((format (printf, 2, 3)));
 
 static char *prog;
 
@@ -228,14 +230,14 @@ int main(int argc, char **argv)
     /* First send commands that set options.
      */
     if (telemetry) {
-        hfdprintf(server_fd, "%s%s" , CP_TELEMETRY, CP_EOL);
+        _server_printf(server_fd, "%s%s" , CP_TELEMETRY, CP_EOL);
         res = _process_response(server_fd);
         _expect(server_fd, CP_PROMPT);
         if (res != 0)
             goto done;
     }
     if (exprange) {
-        hfdprintf(server_fd, "%s%s", CP_EXPRANGE, CP_EOL);
+        _server_printf(server_fd, "%s%s", CP_EXPRANGE, CP_EOL);
         res = _process_response(server_fd);
         _expect(server_fd, CP_PROMPT);
         if (res != 0)
@@ -245,21 +247,35 @@ int main(int argc, char **argv)
      * Use 'command' as the format string if it contains '%s' for an argument.
      */
     if (strstr (command, "%s")) {
-        hfdprintf(server_fd, command, argument);
-        hfdprintf(server_fd, CP_EOL);
+        _server_printf(server_fd, command, argument);
+        _server_printf(server_fd, CP_EOL);
     }
     else
-        hfdprintf(server_fd, "%s%s", command, CP_EOL);
+        _server_printf(server_fd, "%s%s", command, CP_EOL);
     res = _process_response(server_fd);
     _expect(server_fd, CP_PROMPT);
 
     /* Disconnect from server.
      */
 done:
-    hfdprintf(server_fd, "%s%s", CP_QUIT, CP_EOL);
+    _server_printf(server_fd, "%s%s", CP_QUIT, CP_EOL);
     _expect(server_fd, CP_RSP_QUIT);
 
     exit(res);
+}
+
+/* Write a formatted message to the server, exiting on error.
+ */
+static void _server_printf(int fd, const char *fmt, ...)
+{
+    va_list ap;
+    int rc;
+
+    va_start(ap, fmt);
+    rc = vdprintf(fd, fmt, ap);
+    va_end(ap);
+    if (rc < 0)
+        err_exit(true, "error writing to server");
 }
 
 /* Display powerman usage and exit.
