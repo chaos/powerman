@@ -60,11 +60,8 @@ Script blocks should all be grouped together with no config lines in between.
 Scripts are for performing particular operations such as power on, get power
 status, etc.
 The various script names are listed below.  Those marked with [%s] are called
-with a plug name "argument", which can be included in a send statements
-by including a %s (printf style).
-Warning: all the send strings are processed with printf and you can
-cause powermand to segfault if you include any printf tokens other than
-the appropriate zero or one %s.
+with a plug name "argument", which can be included in a send statement
+by including a %s.
 .TP
 .I "login"
 Executed immediately on (re-)connect.
@@ -139,6 +136,11 @@ Within a script, the following statements can be used:
 .TP
 .I "send <string>"
 Send <string> to the device.
+Each %s in <string> is replaced by the script's plug name argument,
+or by nothing in a script that has no argument, and %% is replaced
+by %.
+Any other character, including a % not followed by s or %, is sent
+as is.
 .TP
 .I "delay <float>"
 Pause script for <float> seconds.
