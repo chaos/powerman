@@ -28,6 +28,7 @@ libcommon_la_SOURCES = \
 
 TESTS = \
 	test_argv.t \
+	test_xmalloc.t \
 	test_xregex.t
 
 check_PROGRAMS = $(TESTS)
@@ -40,6 +41,13 @@ test_argv_t_CPPFLAGS = \
 	-I$(top_srcdir)/src/libtap
 test_argv_t_SOURCES = test/argv.c
 test_argv_t_LDADD = \
+	$(builddir)/libcommon.la \
+	$(top_builddir)/src/libtap/libtap.la
+
+test_xmalloc_t_CPPFLAGS = \
+	-I$(top_srcdir)/src/libtap
+test_xmalloc_t_SOURCES = test/xmalloc.c
+test_xmalloc_t_LDADD = \
 	$(builddir)/libcommon.la \
 	$(top_builddir)/src/libtap/libtap.la
 

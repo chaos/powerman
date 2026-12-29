@@ -11,6 +11,11 @@
 #if HAVE_CONFIG_H
 #include "config.h"
 #endif
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE /* for vasprintf(3) */
+#endif
+#include <stdio.h>
+#include <stdarg.h>
 #include <string.h>
 #include <errno.h>
 #include <assert.h>
@@ -49,6 +54,27 @@ char *xstrdup(const char *str)
     if (!(cpy = strdup(str)))
         err_exit(false, "out of memory");
     return cpy;
+}
+
+char *xvasprintf(const char *fmt, va_list ap)
+{
+    char *str;
+
+    if (vasprintf(&str, fmt, ap) < 0)
+        err_exit(false, "out of memory");
+    return str;
+}
+
+char *xasprintf(const char *fmt, ...)
+{
+    char *str;
+    va_list ap;
+
+    va_start(ap, fmt);
+    str = xvasprintf(fmt, ap);
+    va_end(ap);
+
+    return str;
 }
 
 /*

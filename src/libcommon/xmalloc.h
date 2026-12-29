@@ -11,11 +11,20 @@
 #ifndef PM_XMALLOC_H
 #define PM_XMALLOC_H
 
+#include <stdarg.h>
+
 char *xmalloc(int size);
 char *xrealloc(char *item, int newsize);
 void xfree(void *ptr);
 char *xstrdup(const char *str);
 int xmemory(void);
+
+/* Allocate a formatted string, like asprintf(3).  Exit on failure.
+ * Caller must free the result with xfree().
+ */
+char *xvasprintf(const char *fmt, va_list ap);
+char *xasprintf(const char *fmt, ...)
+    __attribute__ ((format (printf, 1, 2)));
 
 #endif /* PM_XMALLOC_H */
 
