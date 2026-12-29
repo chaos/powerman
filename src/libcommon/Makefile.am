@@ -12,8 +12,6 @@ libcommon_la_SOURCES = \
 	error.h \
 	fdutil.c \
 	fdutil.h \
-	hprintf.c \
-	hprintf.h \
 	xmalloc.c \
 	xmalloc.h \
 	xpoll.c \
