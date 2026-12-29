@@ -63,6 +63,7 @@ check-prep:
 EXTRA_DIST= \
 	aggregate-results.sh \
 	sharness.sh \
+	sharness.d \
 	etc/sierra_plugs.conf \
 	etc/mcr_plugs.conf \
 	etc/vpc.dev \
