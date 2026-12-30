@@ -91,6 +91,31 @@ def expand_range(s):
     return result
 
 
+def expand_hostlist(s):
+    """Expand a hostlist like "t[0-3,7]" or "a1,b[01-02]" to host names.
+
+    Only one bracketed range per host is supported.  Zero padding in a
+    range, as in "[01-02]", is kept.  Raise ValueError if malformed.
+    """
+    hosts = []
+    for item in re.split(r",(?![^\[]*\])", s):
+        m = re.fullmatch(r"([^\[\]]*)\[([^\]]*)\]([^\[\]]*)", item)
+        if not m:
+            if "[" in item or "]" in item:
+                raise ValueError("bad hostlist: " + s)
+            hosts.append(item)
+            continue
+        prefix, ranges, suffix = m.groups()
+        for r in ranges.split(","):
+            lo, _, hi = r.partition("-")
+            if not lo.isdigit() or (hi and not hi.isdigit()):
+                raise ValueError("bad hostlist: " + s)
+            width = len(lo) if lo.startswith("0") else 0
+            for n in range(int(lo), int(hi or lo) + 1):
+                hosts.append("%s%0*d%s" % (prefix, width, n, suffix))
+    return hosts
+
+
 class Device:
     """Base class for a simulated device.
 
@@ -1074,6 +1099,76 @@ class Cyclades(Device):
             self.write("%d: Outlet turned %s.\n" % (n + 1, cmd))
 
 
+@model("ipmipower")
+class Ipmipower(Device):
+    """FreeIPMI ipmipower in interactive mode, controlling a set of hosts.
+
+    Only the commands that ipmipower.dev uses are simulated.  With
+    --auth-failure, the first status reply is an authentication error
+    (issue #14).
+    """
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.auth_failure = args.auth_failure
+        self.power = {host: "off" for host in expand_hostlist(args.hostname)}
+
+    @classmethod
+    def add_arguments(cls, parser):
+        parser.add_argument(
+            "-h",
+            "--hostname",
+            required=True,
+            metavar="HOSTLIST",
+            help="hosts to control",
+        )
+        parser.add_argument(
+            "-A",
+            "--auth-failure",
+            action="store_true",
+            help="fail authentication on the first status query",
+        )
+
+    def prompt(self):
+        return "ipmipower> "
+
+    def unknown(self, line):
+        self.write('unknown command - type "help"\n')
+
+    def hosts(self, arg):
+        return expand_hostlist(arg) if arg else list(self.power)
+
+    @command(r"")
+    def empty(self):
+        pass
+
+    @command(r"quit")
+    def quit(self):
+        self.running = False
+
+    @command(r"stat(?: (\S+))?")
+    def stat(self, arg):
+        for host in self.hosts(arg):
+            if host not in self.power:
+                result = "invalid hostname"
+            elif self.auth_failure:
+                # The error string contains "on" (issue #14).
+                result = "password verification timeout"
+                self.auth_failure = False
+            else:
+                result = self.power[host]
+            self.printf("%s: %s", host, result)
+
+    @command(r"(on|off)(?: (\S+))?")
+    def onoff(self, cmd, arg):
+        for host in self.hosts(arg):
+            if host in self.power:
+                self.power[host] = cmd
+                self.printf("%s: ok", host)
+            else:
+                self.printf("%s: invalid hostname", host)
+
+
 def accept_one(port):
     """Listen on all addresses for PORT and return one accepted socket."""
     listeners = []
@@ -1111,7 +1206,11 @@ def main():
     sub.required = True
     for name in sorted(MODELS):
         cls = MODELS[name]
-        p = sub.add_parser(name, help=(cls.__doc__ or "").split("\n")[0])
+        # Only --help, so a model can use -h, as ipmipower does.
+        p = sub.add_parser(
+            name, help=(cls.__doc__ or "").split("\n")[0], add_help=False
+        )
+        p.add_argument("--help", action="help", help="show this help message")
         p.add_argument(
             "-p",
             "--port",

@@ -12,7 +12,6 @@ fi
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
 devicesdir=$SHARNESS_TEST_SRCDIR/../etc/devices
-simdir=$SHARNESS_BUILD_DIRECTORY/t/simulators
 vpcd="$pmsim virtual"
 vpcdev=$SHARNESS_TEST_SRCDIR/etc/vpc.dev
 
@@ -98,7 +97,7 @@ test_expect_success 'issue#14: create config for ipmipower auth parse error' '
 	cat >powerman_issue14.conf <<-EOT
 	listen "$testaddr"
 	include "$devicesdir/ipmipower.dev"
-	device "d0" "ipmipower" "$simdir/ipmipower --auth-failure -h t[0-15] |&"
+	device "d0" "ipmipower" "$pmsim ipmipower --auth-failure -h t[0-15] |&"
 	node "t[0-15]" "d0"
 	EOT
 '

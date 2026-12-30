@@ -17,7 +17,7 @@ fi
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
 swpdu="$pmsim swpdu"
-ipmipower=$SHARNESS_BUILD_DIRECTORY/t/simulators/ipmipower
+ipmipower="$pmsim ipmipower"
 ipmipowerdev=$SHARNESS_TEST_SRCDIR/../etc/devices/ipmipower.dev
 swpdudev=$SHARNESS_TEST_SRCDIR/../etc/devices/swpdu.dev
 plugconf=$SHARNESS_TEST_SRCDIR/etc/sierra_plugs.conf
