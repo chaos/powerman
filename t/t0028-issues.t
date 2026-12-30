@@ -111,6 +111,108 @@ test_expect_success 'issue#14: stop powerman daemon' '
 	wait
 '
 
+# chaos/powerman#219
+# setplugstate and setresult are allowed in any script, but the login
+# and ping actions that powermand queues on its own have no arglist.
+test_expect_success 'issue#219: create device with setresult, setplugstate in login' '
+	cat >issue219_login.dev <<-EOT
+	specification "vpc219login" {
+		timeout 5.0
+		plug name { "0" "1" }
+		script login {
+			send "login\n"
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+			send "stat 1\n"
+			expect "plug ([0-9]+): (ON|OFF|ERROR)\n"
+			setresult \$1 \$2 success="OFF"
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+			send "stat 0\n"
+			expect "plug [0-9]+: (ON|OFF|ERROR)\n"
+			setplugstate "0" \$1 on="ON" off="OFF"
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+		script status_all {
+			send "stat *\n"
+			foreachplug {
+				expect "plug ([0-9]+): (ON|OFF|ERROR)\n"
+				setplugstate \$1 \$2 on="ON" off="OFF"
+			}
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+	}
+	EOT
+	cat >powerman_issue219_login.conf <<-EOT
+	listen "$testaddr"
+	include "issue219_login.dev"
+	device "d0" "vpc219login" "$vpcd |&"
+	node "t[0-1]" "d0" "[0-1]"
+	EOT
+'
+test_expect_success 'issue#219: powermand starts ok and answers query' '
+	$powermand -Y -c powerman_issue219_login.conf &
+	echo $! >powermand_issue219_login.pid &&
+	$powerman --retry-connect=100 --server-host=$testaddr -q >issue219_login.out &&
+	makeoutput "" "t[0-1]" "" >issue219_login.exp &&
+	test_cmp issue219_login.exp issue219_login.out
+'
+test_expect_success 'issue#219: stop powerman daemon' '
+	kill -15 $(cat powermand_issue219_login.pid) &&
+	wait
+'
+test_expect_success 'issue#219: create device with setplugstate in ping' '
+	cat >issue219_ping.dev <<-EOT
+	specification "vpc219ping" {
+		timeout 5.0
+		pingperiod 0.1
+		plug name { "0" "1" }
+		script login {
+			send "login\n"
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+		script ping {
+			send "stat 0\n"
+			expect "plug ([0-9]+): (ON|OFF|ERROR)\n"
+			setplugstate \$1 \$2 on="ON" off="OFF"
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+		script status_all {
+			send "stat *\n"
+			foreachplug {
+				expect "plug ([0-9]+): (ON|OFF|ERROR)\n"
+				setplugstate \$1 \$2 on="ON" off="OFF"
+			}
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+	}
+	EOT
+	cat >powerman_issue219_ping.conf <<-EOT
+	listen "$testaddr"
+	include "issue219_ping.dev"
+	device "d0" "vpc219ping" "$vpcd |&"
+	node "t[0-1]" "d0" "[0-1]"
+	EOT
+'
+test_expect_success 'issue#219: powermand starts ok and survives pings' '
+	$powermand -Y -c powerman_issue219_ping.conf &
+	echo $! >powermand_issue219_ping.pid &&
+	$powerman --retry-connect=100 --server-host=$testaddr -q &&
+	sleep 1 &&
+	$powerman --server-host=$testaddr -q >issue219_ping.out &&
+	makeoutput "" "t[0-1]" "" >issue219_ping.exp &&
+	test_cmp issue219_ping.exp issue219_ping.out
+'
+test_expect_success 'issue#219: stop powerman daemon' '
+	kill -15 $(cat powermand_issue219_ping.pid) &&
+	wait
+'
+
 test_done
 
 # vi: set ft=sh
