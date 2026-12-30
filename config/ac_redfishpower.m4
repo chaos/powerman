@@ -24,5 +24,8 @@ AC_DEFUN([AC_REDFISHPOWER],
                  -o "x$ac_cv_lib_curl_json_object_set" = "xno"], [
     AC_MSG_ERROR([could not find jansson library for redfishpower])
   ])
+  AS_IF([test "x$with_redfishpower" = "xyes"], [
+    AC_DEFINE([WITH_REDFISHPOWER], [1], [Define if building redfishpower])
+  ])
   AM_CONDITIONAL(WITH_REDFISHPOWER, [test "x$with_redfishpower" = "xyes"])
 ])

@@ -151,6 +151,23 @@ static void _usage(char *prog)
 static void _version(void)
 {
     printf("%s\n", VERSION);
+    printf("buildopts %s%s%s\n",
+#ifdef WITH_REDFISHPOWER
+           "+redfishpower",
+#else
+           "",
+#endif
+#ifdef WITH_HTTPPOWER
+           "+httppower",
+#else
+           "",
+#endif
+#ifdef WITH_SNMPPOWER
+           "+snmppower"
+#else
+           ""
+#endif
+           );
     exit(0);
 }
 
