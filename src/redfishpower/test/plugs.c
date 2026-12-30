@@ -23,7 +23,7 @@ static void basic_tests(void)
 {
     plugs_t *p;
     struct plug_data *pd;
-    hostlist_t *hl;
+    struct hostlist *hl;
     int count;
 
     p = plugs_create();
@@ -50,11 +50,11 @@ static void basic_tests(void)
 
     hl = plugs_hostlist(p);
 
-    ok(hostlist_count(*hl) == 2,
+    ok(hostlist_count(hl) == 2,
        "hostlist contains 2 plugs");
-    ok(hostlist_find(*hl, "blade0") >= 0,
+    ok(hostlist_find(hl, "blade0") >= 0,
        "hostlist contains blade0");
-    ok(hostlist_find(*hl, "blade1") >= 0,
+    ok(hostlist_find(hl, "blade1") >= 0,
        "hostlist contains blade1");
 
     pd = plugs_get_data(p, "blade0");
@@ -85,7 +85,7 @@ static void basic_tests(void)
 
     plugs_add(p, "blade0", "nodeX", NULL);
 
-    ok(hostlist_count(*hl) == 1,
+    ok(hostlist_count(hl) == 1,
        "hostlist contains 1 plugs");
 
     ok(plugs_name_valid(p, "blade0") == 1,

@@ -24,7 +24,7 @@
 #include "error.h"
 
 struct plugs {
-    hostlist_t plugs;
+    struct hostlist *plugs;
     /* map plug names to plug_data */
     zhashx_t *plug_map;
 };
@@ -67,7 +67,7 @@ plugs_t *plugs_create(void)
 {
     plugs_t *p = (plugs_t *)xmalloc(sizeof(*p));
 
-    if (!(p->plugs = hostlist_create(NULL)))
+    if (!(p->plugs = hostlist_create()))
         goto cleanup;
 
     if (!(p->plug_map = zhashx_new()))
@@ -97,8 +97,8 @@ void plugs_add(plugs_t *p,
 {
     struct plug_data *pd;
     if (hostlist_find(p->plugs, plugname) < 0) {
-        if (hostlist_push(p->plugs, plugname) == 0)
-            err_exit(false, "hostlist_push failed");
+        if (hostlist_append(p->plugs, plugname) < 0)
+            err_exit(true, "hostlist_append failed");
     }
     pd = plug_data_create(plugname, hostname, parent);
     zhashx_update(p->plug_map, plugname, pd);
@@ -120,9 +120,9 @@ struct plug_data *plugs_get_data(plugs_t *p, const char *plugname)
     return zhashx_lookup(p->plug_map, plugname);
 }
 
-hostlist_t *plugs_hostlist(plugs_t *p)
+struct hostlist *plugs_hostlist(plugs_t *p)
 {
-    return &p->plugs;
+    return p->plugs;
 }
 
 int plugs_update_path(plugs_t *p,
