@@ -25,6 +25,7 @@ jobs:
             automake \
             autoconf \
             pkg-config \
+            python3 \
             ${{matrix.cc}}
     - name: Display configuration
       run: |
@@ -41,13 +42,14 @@ jobs:
            --with-snmppower \
            --with-httppower \
            --with-redfishpower \
-           --with-tcp-wrappers
+           --with-tcp-wrappers \
+           --enable-test-simulators
     - name: make
       run: make
     - name: GITHUB_CI=t make check
       run: make check
     - name: make distcheck
-      run: DISTCHECK_CONFIGURE_FLAGS=--with-redfishpower make distcheck
+      run: DISTCHECK_CONFIGURE_FLAGS="--with-redfishpower --enable-test-simulators" make distcheck
 
   spelling:
     runs-on: ubuntu-latest
