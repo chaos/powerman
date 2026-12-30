@@ -20,6 +20,7 @@ With --port, it instead listens on a TCP port, accepts one connection,
 and talks over that.
 
 To add a model, subclass Device, decorate the subclass with @model(NAME),
+or @model(NAME, NAME, ...) for variants that share one class,
 and decorate a method with @command(REGEX) for each command the device
 accepts.  The method is called with the match groups as arguments.  The
 first command whose regex matches the whole input line wins.
@@ -38,12 +39,16 @@ import time
 MODELS = {}
 
 
-def model(name):
-    """Class decorator that registers a Device subclass as model NAME."""
+def model(*names):
+    """Class decorator that registers a Device subclass as model NAME.
+
+    A class may register several names for variants of one device.
+    The instance's "model" attribute is the name it was invoked as.
+    """
 
     def register(cls):
-        cls.name = name
-        MODELS[name] = cls
+        for name in names:
+            MODELS[name] = cls
         return cls
 
     return register
@@ -86,10 +91,9 @@ class Device:
     banner(), unknown(), and add_arguments().
     """
 
-    name = None
-
     def __init__(self, args, infile, outfile):
         self.args = args
+        self.model = args.model
         self.infile = infile
         self.outfile = outfile
         self.running = True
@@ -367,6 +371,109 @@ class Swpdu(Device):
         self.plug[n] = False
         time.sleep(2)
         self.plug[n] = True
+
+
+@model("icebox-v2", "icebox-v3", "icebox-v4")
+class Icebox(Device):
+    """Linux Networx ICE box, firmware v2, v3, or v4.
+
+    It has 10 power plugs numbered from 1, and 12 beacons and temperature
+    sensors.  v2 reports temperature with "ts *" and has no beacons.
+    v3 and v4 differ only in the banner.
+    """
+
+    NUM_PLUGS = 10
+    NUM_PLUGS_EXT = 12
+    BANNER = {"icebox-v2": "V2.1", "icebox-v3": "V3.0", "icebox-v4": "V4.0"}
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.v2 = self.model == "icebox-v2"
+        self.logged_in = False
+        self.plug = [0] * self.NUM_PLUGS
+        self.beacon = ["OFF"] * self.NUM_PLUGS_EXT
+        self.temp = [73 + i for i in range(self.NUM_PLUGS_EXT)]
+
+    def reply(self, s):
+        self.write(s + "\r\n")
+
+    def banner(self):
+        return self.BANNER[self.model] + "\r\n"
+
+    def ok(self):
+        self.reply("OK")
+
+    def unknown(self, line):
+        self.reply("ERROR 0")
+
+    def dispatch(self, line):
+        if self.logged_in:
+            super().dispatch(line)
+        elif line == "auth icebox":
+            self.logged_in = True
+            self.ok()
+        else:
+            self.reply("ERROR 4")
+
+    def index(self, arg, count):
+        """Convert a 1-based plug number to an index, or None if invalid."""
+        n = int(arg) - 1
+        return n if 0 <= n < count else None
+
+    def fields(self, fmt, values):
+        self.reply(" ".join(fmt % (i + 1, v) for i, v in enumerate(values)))
+
+    @command(r"q")
+    def quit(self):
+        self.running = False
+
+    @command(r"[pn]s \*")
+    def power_status(self):
+        self.fields("N%d:%d", self.plug)
+        self.ok()
+
+    @command(r"be \*")
+    def beacon_status(self):
+        if self.v2:
+            return self.unknown("")
+        self.fields("N%d:%s", self.beacon)
+        self.ok()
+
+    @command(r"is \*")
+    def temp_status_v3(self):
+        if self.v2:
+            return self.unknown("")
+        self.fields("N%d:%d:", self.temp)
+        self.ok()
+
+    @command(r"ts \*")
+    def temp_status_v2(self):
+        if not self.v2:
+            return self.unknown("")
+        self.fields("N%d:%d,0,0,0", self.temp)
+        self.ok()
+
+    @command(r"(ph|pl|rp) (\*|\d+)")
+    def power(self, cmd, arg):
+        if arg == "*":
+            plugs = range(self.NUM_PLUGS)
+        else:
+            n = self.index(arg, self.NUM_PLUGS)
+            if n is None:
+                return self.unknown("")
+            plugs = [n]
+        if cmd != "rp":
+            for n in plugs:
+                self.plug[n] = 1 if cmd == "ph" else 0
+        self.ok()
+
+    @command(r"be (\d+) (on|off)")
+    def beacon_set(self, arg, state):
+        n = self.index(arg, self.NUM_PLUGS_EXT)
+        if self.v2 or n is None:
+            return self.unknown("")
+        self.beacon[n] = state.upper()
+        self.ok()
 
 
 def accept_one(port):

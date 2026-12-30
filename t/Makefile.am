@@ -90,7 +90,6 @@ common_ldadd = \
 
 check_PROGRAMS = \
 	simulators/baytech \
-	simulators/icebox \
 	simulators/dli \
 	simulators/cyclades \
 	simulators/ipmipower \
@@ -102,9 +101,6 @@ check_PROGRAMS = \
 
 simulators_baytech_SOURCES = simulators/baytech.c
 simulators_baytech_LDADD = $(common_ldadd)
-
-simulators_icebox_SOURCES = simulators/icebox.c
-simulators_icebox_LDADD = $(common_ldadd)
 
 simulators_dli_SOURCES = simulators/dli.c
 simulators_dli_LDADD = $(common_ldadd)
