@@ -45,7 +45,6 @@
 #include "client_proto.h"
 #include "debug.h"
 #include "pluglist.h"
-#include "hprintf.h"
 #include "arglist.h"
 #include "device_private.h"
 #include "fdutil.h"
@@ -155,7 +154,7 @@ static void _client_printf(Client *c, const char *fmt, ...)
     va_list ap;
 
     va_start(ap, fmt);
-    str = hvsprintf(fmt, ap);
+    str = xvasprintf(fmt, ap);
     va_end(ap);
 
     /* Write to the client buffer */
@@ -663,7 +662,7 @@ static void _telemetry_printf(int client_id, const char *fmt, ...)
 
     if ((c = _find_client(client_id))) {
         va_start(ap, fmt);
-        str = hvsprintf(fmt, ap);
+        str = xvasprintf(fmt, ap);
         va_end(ap);
         _client_printf(c, CP_INFO_TELEMETRY, str);
         xfree(str);
@@ -681,7 +680,7 @@ static void _diag_printf(int client_id, const char *fmt, ...)
 
     if ((c = _find_client(client_id))) {
         va_start(ap, fmt);
-        str = hvsprintf(fmt, ap);
+        str = xvasprintf(fmt, ap);
         va_end(ap);
         _client_printf(c, CP_INFO_DIAG, str);
         xfree(str);
@@ -739,7 +738,7 @@ static void _act_finish(int client_id, ActError acterr, const char *fmt, ...)
     /* handle errors immediately */
     if (acterr != ACT_ESUCCESS) {
         va_start(ap, fmt);
-        str = hvsprintf(fmt, ap);
+        str = xvasprintf(fmt, ap);
         va_end(ap);
         _client_printf(c, CP_INFO_ACTERROR, str);
         xfree(str);
