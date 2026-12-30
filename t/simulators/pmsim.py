@@ -709,6 +709,260 @@ class BaytechRPC3(Device):
             self.unknown(arg)
 
 
+@model("dli")
+class DLI(Device):
+    """Digital Loggers LPC, as driven through httppower.
+
+    This simulates httppower talking to the device's web interface, so
+    "get" and "post" return the HTML pages the device serves.  Plugs are
+    numbered from 1.  Credentials are admin:admin.
+    """
+
+    NUM_PLUGS = 8
+    POST = """\
+<HTML><HEAD>
+
+<META HTTP-EQUIV="refresh" content="0; URL=/index.htm">
+
+</HEAD><BODY></BODY>
+"""
+    GET = """\
+<html>
+<head>
+
+<META HTTP-EQUIV="Refresh" CONTENT="300">
+<title>Outlet Control  - Lite Power Controller</title></head>
+
+<body alink="#0000FF" vlink="#0000FF">
+<FONT FACE="Arial, Helvetica, Sans-Serif">
+<table width="100%%" cellspacing=0 cellpadding=0>
+<tr>
+<td valign=top width="17%%" height="100%%">
+
+    <!-- menu -->
+    <table width="100%%" height="100%%" align=center border=0 cellspacing=1 cellpadding=0>
+    <tr><td valign=top bgcolor="#F4F4F4">
+    <table width="100%%" cellpadding=1 cellspacing=5>
+
+    <tr><td align=center>
+    <table><tr><td><a href="http://www.webpowerswitch.com/"><img src=logo.gif width=195 height=65 border=0></a></td>
+    <td><b><font size=-1>Ethernet Power Controller</font></b></td></tr></table>
+    <hr>
+    </td></tr>
+
+
+
+<tr><td nowrap><b><a href="/index.htm">Outlet Control</a></b></td></tr>
+<tr><td nowrap><b><a href="/admin.htm">Setup</a></b></td></tr>
+
+
+
+<tr><td nowrap><b><a href="/ap.htm">AutoPing</a></b></td></tr>
+<tr><td nowrap><b><a href="/logout">Logout</a></b></td></tr>
+<tr><td nowrap><b><a href="http://www.digital-loggers.com/lpchelp.html">Help</a></b></td></tr>
+
+<tr><td><hr></td></tr>
+
+
+<tr><td><b><a href="http://www.digital-loggers.com">Link 1</a></b></td></tr>
+
+<tr><td><b><a href="http://www.digital-loggers.com">Link 2</a></b></td></tr>
+
+<tr><td><b><a href="http://www.digital-loggers.com">Link 3</a></b></td></tr>
+
+<tr><td><b><a href="http://www.digital-loggers.com">Link 4</a></b></td></tr>
+
+
+    </table>
+    </td></tr>
+
+
+    <tr><td valign=bottom height="100%%" bgcolor="#F4F4F4">
+    <small>Version 1.2.1 (Aug 23 2007 / 20:14:33) 1555A5A1-D43E3FC2</small>
+    </td></tr>
+    <tr><td valign=bottom height="100%%" bgcolor="#F4F4F4">
+    <small>S/N:0000130175</small>
+    </td></tr>
+
+    </table>
+    <!-- /menu -->
+
+</td>
+<td valign=top width="83%%">
+
+    <!-- heading table -->
+    <table width="100%%" align=center border=0 cellspacing=1 cellpadding=3>
+
+        <tr>
+        <th bgcolor="#DDDDFF" align=left>
+        Controller: Lite Power Controller
+        </th>
+        </tr>
+
+        <tr bgcolor="#FFFFFF" align=left>
+        <td>
+        Uptime:     0:35:01 <!-- 2101s up -->
+        </td>
+        </tr>
+
+    </table>
+    <!-- /heading table -->
+
+    <br>
+
+    <!-- individual control table -->
+    <table width="100%%" align=center border=0 cellspacing=1 cellpadding=3>
+
+        <tr>
+        <th bgcolor="#DDDDFF" colspan=5 align=left>
+        Individual Control
+        </th>
+        </tr>
+
+        <!-- heading rows -->
+        <tr bgcolor="#DDDDDD">
+        <th>#</th>
+        <th align=left>Name</th>
+        <th align=left>State</th>
+        <th align=left colspan=2>Action</th>
+        </tr>
+        <!-- /heading rows -->
+
+
+
+
+<tr bgcolor="#F4F4F4"><td align=center>1</td>
+<td>Outlet 1</td><td>
+<b><font color=red>%s</font></b></td><td>
+<a href=outlet?1=ON>Switch ON</a>
+</td><td>
+<!-- <a href=outlet?1=CCL>Cycle</a> -->
+</td></tr>
+
+
+<tr bgcolor="#F4F4F4"><td align=center>2</td>
+<td>Outlet 2</td><td>
+<b><font color=red>%s</font></b></td><td>
+<a href=outlet?2=ON>Switch ON</a>
+</td><td>
+<!-- <a href=outlet?2=CCL>Cycle</a> -->
+</td></tr>
+
+
+<tr bgcolor="#F4F4F4"><td align=center>3</td>
+<td>Outlet 3</td><td>
+<b><font color=red>%s</font></b></td><td>
+<a href=outlet?3=ON>Switch ON</a>
+</td><td>
+<!-- <a href=outlet?3=CCL>Cycle</a> -->
+</td></tr>
+
+
+<tr bgcolor="#F4F4F4"><td align=center>4</td>
+<td>Outlet 4</td><td>
+<b><font color=red>%s</font></b></td><td>
+<a href=outlet?4=ON>Switch ON</a>
+</td><td>
+<!-- <a href=outlet?4=CCL>Cycle</a> -->
+</td></tr>
+
+
+<tr bgcolor="#F4F4F4"><td align=center>5</td>
+<td>Outlet 5</td><td>
+<b><font color=red>%s</font></b></td><td>
+<a href=outlet?5=ON>Switch ON</a>
+</td><td>
+<!-- <a href=outlet?5=CCL>Cycle</a> -->
+</td></tr>
+
+
+<tr bgcolor="#F4F4F4"><td align=center>6</td>
+<td>Outlet 6</td><td>
+<b><font color=red>%s</font></b></td><td>
+<a href=outlet?6=ON>Switch ON</a>
+</td><td>
+<!-- <a href=outlet?6=CCL>Cycle</a> -->
+</td></tr>
+
+
+<tr bgcolor="#F4F4F4"><td align=center>7</td>
+<td>Outlet 7</td><td>
+<b><font color=red>%s</font></b></td><td>
+<a href=outlet?7=ON>Switch ON</a>
+</td><td>
+<!-- <a href=outlet?7=CCL>Cycle</a> -->
+</td></tr>
+
+
+<tr bgcolor="#F4F4F4"><td align=center>8</td>
+<td>Outlet 8</td><td>
+<b><font color=red>%s</font></b></td><td>
+<a href=outlet?8=ON>Switch ON</a>
+</td><td>
+<!-- <a href=outlet?8=CCL>Cycle</a> -->
+</td></tr>
+
+
+    </table>
+    <!-- /individual control table -->
+
+    <br>
+
+<table width="100%%" align=center border=0 cellspacing=1 cellpadding=3>
+<tr><th bgcolor="#DDDDFF" align=left>Master Control</th></tr>
+<tr><td bgcolor="#F4F4F4" align=left><a href=outlet?a=OFF>All outlets OFF</a></td></tr>
+<tr><td bgcolor="#F4F4F4" align=left><a href=outlet?a=ON>All outlets ON</a></td></tr>
+<tr><td bgcolor="#F4F4F4" align=left><a href=outlet?a=CCL>Cycle all outlets</a></td></tr>
+
+<tr><td align=center>Sequence delay: 1 sec.</td></tr>
+
+</table>
+
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>
+"""
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.plug = ["OFF"] * self.NUM_PLUGS
+        self.authenticated = False
+
+    def prompt(self):
+        return "httppower> "
+
+    def unknown(self, line):
+        self.write("Error\n")
+
+    @command(r"help")
+    def help(self):
+        self.write(
+            "Commands are:\n auth admin:admin\n get\n post outlet [1-8]=ON|OFF\n"
+        )
+
+    @command(r"auth admin:admin")
+    def auth(self):
+        self.authenticated = True
+
+    @command(r"get")
+    def get(self):
+        if not self.authenticated:
+            return self.unknown("")
+        self.write(self.GET % tuple(self.plug))
+
+    @command(r"post outlet (\d+)=(ON|OFF)")
+    def post(self, arg, state):
+        n = int(arg) - 1
+        if not self.authenticated or not 0 <= n < self.NUM_PLUGS:
+            return self.unknown("")
+        self.plug[n] = state
+        self.write(self.POST)
+
+
 def accept_one(port):
     """Listen on all addresses for PORT and return one accepted socket."""
     listeners = []

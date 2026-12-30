@@ -89,7 +89,6 @@ common_ldadd = \
 	$(top_builddir)/src/libcommon/libcommon.la
 
 check_PROGRAMS = \
-	simulators/dli \
 	simulators/cyclades \
 	simulators/ipmipower \
 	simulators/ilom \
@@ -97,9 +96,6 @@ check_PROGRAMS = \
 	simulators/openbmc-httppower \
 	simulators/redfish-httppower
 
-
-simulators_dli_SOURCES = simulators/dli.c
-simulators_dli_LDADD = $(common_ldadd)
 
 simulators_ilom_SOURCES = simulators/ilom.c
 simulators_ilom_LDADD = $(common_ldadd)
