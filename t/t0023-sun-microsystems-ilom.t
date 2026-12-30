@@ -4,10 +4,13 @@ test_description='Check Sun Microsystems ilom and lom devices'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-ilom=$SHARNESS_BUILD_DIRECTORY/t/simulators/ilom
-lom=$SHARNESS_BUILD_DIRECTORY/t/simulators/lom
 ilomdev=$SHARNESS_TEST_SRCDIR/../etc/devices/ilom.dev
 lomdev=$SHARNESS_TEST_SRCDIR/../etc/devices/lom.dev
 
@@ -27,12 +30,12 @@ test_expect_success 'create powerman.conf for lom + ilom devices (6 plugs)' '
 	listen "$testaddr"
 	include "$ilomdev"
 	include "$lomdev"
-	device "d0" "ilom" "$ilom -p ssh |&"
-	device "d1" "ilom" "$ilom -p serial |&"
-	device "d2" "ilom" "$ilom -p serial_loggedin |&"
-	device "d3" "lom" "$lom -p ssh |&"
-	device "d4" "lom" "$lom -p serial |&"
-	device "d5" "lom" "$lom -p serial_loggedin |&"
+	device "d0" "ilom" "$pmsim ilom -a ssh |&"
+	device "d1" "ilom" "$pmsim ilom -a serial |&"
+	device "d2" "ilom" "$pmsim ilom -a serial_loggedin |&"
+	device "d3" "lom" "$pmsim lom -a ssh |&"
+	device "d4" "lom" "$pmsim lom -a serial |&"
+	device "d5" "lom" "$pmsim lom -a serial_loggedin |&"
 	node "t0" "d0"
 	node "t1" "d1"
 	node "t2" "d2"

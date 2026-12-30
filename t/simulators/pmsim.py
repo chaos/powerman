@@ -1169,6 +1169,162 @@ class Ipmipower(Device):
                 self.printf("%s: invalid hostname", host)
 
 
+class SunSP(Device):
+    """Base class for Sun service processors with a login sequence.
+
+    --access ssh starts at the password prompt, serial at the login
+    prompt, and serial_loggedin at the command prompt.  Wrong input at
+    the login or password prompt repeats that prompt.
+    """
+
+    LOGIN_PROMPT = "SUNSP00144FEE320F login: "
+    USER = None
+    PASSWORD_PROMPT = None
+    PASSWORD = None
+    PROMPT = None
+    BANNER = None
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.state = {
+            "serial": "login",
+            "ssh": "password",
+            "serial_loggedin": "command",
+        }[args.access]
+        self.power = "Off"
+
+    @classmethod
+    def add_arguments(cls, parser):
+        parser.add_argument(
+            "-a",
+            "--access",
+            choices=["ssh", "serial", "serial_loggedin"],
+            required=True,
+            help="how the session starts",
+        )
+
+    def prompt(self):
+        if self.state == "login":
+            return self.LOGIN_PROMPT
+        if self.state == "password":
+            return self.PASSWORD_PROMPT
+        return self.PROMPT
+
+    def dispatch(self, line):
+        if self.state == "login":
+            if line == self.USER:
+                self.state = "password"
+        elif self.state == "password":
+            if line == self.PASSWORD:
+                self.state = "command"
+                self.write(self.BANNER)
+        else:
+            super().dispatch(line)
+
+    @command(r"exit")
+    def exit(self):
+        self.running = False
+
+
+@model("ilom")
+class Ilom(SunSP):
+    """Sun Integrated Lights Out Manager (ILOM).
+
+    Log in as root with password changeme.  Only the commands that
+    ilom.dev uses are simulated.
+    """
+
+    USER = "root"
+    PASSWORD_PROMPT = "Password: "
+    PASSWORD = "changeme"
+    PROMPT = " -> "
+    BANNER = (
+        "\nSun(TM) Integrated Lights Out Manager\n\n"
+        "Version 2.0.2.3\n\n"
+        "Copyright 2007 Sun Microsystems, Inc. All rights reserved.\n"
+        "Use is subject to license terms.\n\n"
+        "Warning: password is set to factory default.\n\n"
+    )
+    PROPERTIES = (
+        "  /SYS\n"
+        "    Properties:\n"
+        "        type = Host System\n"
+        "        chassis_name = SUN FIRE X4140\n"
+        "        chassis_part_number = 540-7618-XX\n"
+        "        chassis_serial_number = 0226LHF-0823A600HM\n"
+        "        chassis_manufacturer = SUN MICROSYSTEMS\n"
+        "        product_name = SUN FIRE X4140\n"
+        "        product_part_number = 602-4125-01\n"
+        "        product_serial_number = 0826QAD075\n"
+        "        product_manufacturer = SUN MICROSYSTEMS\n"
+        "        power_state = %s\n\n\n"
+    )
+
+    def unknown(self, line):
+        self.write(
+            "Invalid command '%s' - type help for a list of commands.\n\n" % line
+        )
+
+    @command(r"show -d properties /SYS")
+    def show(self):
+        self.write(self.PROPERTIES % self.power)
+
+    @command(r"start -script /SYS")
+    def start(self):
+        if self.power == "Off":
+            self.power = "On"
+            self.write("Starting /SYS\n\n")
+        else:
+            self.write("start: Target already started\n\n")
+
+    @command(r"stop -script -force /SYS")
+    def stop(self):
+        if self.power == "On":
+            self.power = "Off"
+            self.write("Stopping /SYS immediately\n\n")
+        else:
+            self.write("stop: Target already stopped\n\n")
+
+    @command(r"reset -script /SYS")
+    def reset(self):
+        if self.power == "On":
+            self.write("Performing hard reset on /SYS\n\n")
+        else:
+            self.write(
+                "Performing hard reset on /SYS failed\n"
+                "reset: Target already stopped\n\n"
+            )
+
+
+@model("lom")
+class Lom(SunSP):
+    """Sun IPMI v1.5 service processor (LOM).
+
+    Log in as admin with password admin.  Only the commands that lom.dev
+    uses are simulated.
+    """
+
+    USER = "admin"
+    PASSWORD_PROMPT = "admin@paradise-sp's password: "
+    PASSWORD = "admin"
+    PROMPT = "paradise $ "
+    BANNER = "\nSun Microsystems\nIPMI v1.5 Service Processor\n\nVersion:  V2.1.0.16\n"
+
+    def unknown(self, line):
+        self.write("%s: not found\n" % line)
+
+    @command(r"platform get power state")
+    def get(self):
+        self.printf("%s", self.power)
+
+    @command(r"platform set power state -W -f -q (on|off)")
+    def set(self, state):
+        state = state.capitalize()
+        if self.power != state:
+            self.power = state
+            self.printf("Scheduled platform %s", state.lower())
+
+
 def accept_one(port):
     """Listen on all addresses for PORT and return one accepted socket."""
     listeners = []
