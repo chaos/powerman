@@ -96,7 +96,6 @@ check_PROGRAMS = \
 	simulators/ipmipower \
 	simulators/ilom \
 	simulators/lom \
-	simulators/swpdu \
 	simulators/openbmc-httppower \
 	simulators/redfish-httppower
 
@@ -106,9 +105,6 @@ simulators_baytech_LDADD = $(common_ldadd)
 
 simulators_icebox_SOURCES = simulators/icebox.c
 simulators_icebox_LDADD = $(common_ldadd)
-
-simulators_swpdu_SOURCES = simulators/swpdu.c
-simulators_swpdu_LDADD = $(common_ldadd)
 
 simulators_dli_SOURCES = simulators/dli.c
 simulators_dli_LDADD = $(common_ldadd)

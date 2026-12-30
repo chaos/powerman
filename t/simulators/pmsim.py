@@ -308,6 +308,67 @@ class Virtual(Device):
         self.ok()
 
 
+@model("swpdu")
+class Swpdu(Device):
+    """Appro SWPDU with 48 plugs.
+
+    This was written from etc/devices/swpdu.dev, not from the real device,
+    so it may not match the device in every detail.  The device writes no
+    prompt until it receives the first command.  Any error ends the session.
+    """
+
+    NUM_PLUGS = 48
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.plug = [False] * self.NUM_PLUGS
+        self.started = False
+
+    def prompt(self):
+        if not self.started:
+            self.started = True
+            return ""
+        return "swpdu> "
+
+    def unknown(self, line):
+        self.write("Error, exiting")
+        sys.exit(1)
+
+    def index(self, arg):
+        """Convert a 1-based plug number to an index, or end the session."""
+        n = int(arg) - 1
+        if n < 0 or n >= self.NUM_PLUGS:
+            self.unknown(arg)
+        return n
+
+    def show(self, n):
+        self.printf("port%d: %s", n + 1, "on" if self.plug[n] else "off")
+
+    @command(r"|exprange on|exprange off")
+    def noop(self):
+        pass
+
+    @command(r"status")
+    def status_all(self):
+        for n in range(self.NUM_PLUGS):
+            self.show(n)
+
+    @command(r"status (\d+)")
+    def status(self, arg):
+        self.show(self.index(arg))
+
+    @command(r"(on|off) (\d+)")
+    def onoff(self, cmd, arg):
+        self.plug[self.index(arg)] = cmd == "on"
+
+    @command(r"cycle (\d+)")
+    def cycle(self, arg):
+        n = self.index(arg)
+        self.plug[n] = False
+        time.sleep(2)
+        self.plug[n] = True
+
+
 def accept_one(port):
     """Listen on all addresses for PORT and return one accepted socket."""
     listeners = []

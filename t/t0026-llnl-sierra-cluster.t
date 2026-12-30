@@ -9,9 +9,14 @@ See also: chaos/powerman#115.
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-swpdu=$SHARNESS_BUILD_DIRECTORY/t/simulators/swpdu
+swpdu="$pmsim swpdu"
 ipmipower=$SHARNESS_BUILD_DIRECTORY/t/simulators/ipmipower
 ipmipowerdev=$SHARNESS_TEST_SRCDIR/../etc/devices/ipmipower.dev
 swpdudev=$SHARNESS_TEST_SRCDIR/../etc/devices/swpdu.dev
