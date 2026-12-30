@@ -34,7 +34,7 @@ typedef struct arglist *ArgList;
 
 /* Create an ArgList with an Arg entry for each node in hl (refcount == 1).
  */
-ArgList          arglist_create(hostlist_t hl);
+ArgList          arglist_create(struct hostlist *hl);
 
 /* Do refcount++ in ArgList.
  */

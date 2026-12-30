@@ -42,7 +42,7 @@
 #include "list.h"
 
 #if WITH_GENDERS
-static void _push_genders_hosts(hostlist_t targets, char *s);
+static void _push_genders_hosts(struct hostlist *targets, char *s);
 #endif
 static int  _connect_to_server_tcp(char *host, char *port, int retries);
 static void _usage(void);
@@ -96,12 +96,13 @@ int main(int argc, char **argv)
     const char *command = NULL;
     bool telemetry = false;
     bool exprange = false;
-    hostlist_t targets;
+    struct hostlist *targets;
     bool targets_required = false;
 
     prog = basename(argv[0]);
     err_init(prog);
-    targets = hostlist_create(NULL);
+    if (!(targets = hostlist_create()))
+        err_exit(true, "hostlist_create");
 
     /* Parse options.
      */
@@ -200,7 +201,7 @@ int main(int argc, char **argv)
      */
     while (optind < argc) {
         if (!genders) {
-            if (!hostlist_push(targets, argv[optind++]))
+            if (hostlist_append(targets, argv[optind++]) < 0)
                 err_exit(false, "hostlist error");
         }
 #if WITH_GENDERS
@@ -208,9 +209,11 @@ int main(int argc, char **argv)
             _push_genders_hosts(targets, argv[optind++]);
 #endif
     }
-    char argument[CP_LINEMAX];
-    if (hostlist_ranged_string(targets, sizeof(argument), argument) == -1)
+    char *argument;
+    if (!(argument = hostlist_encode(targets)))
         err_exit(false, "hostlist error");
+    if (strlen(argument) >= CP_LINEMAX)
+        err_exit(false, "target list is too long");
 
     /* Now that free arguments have been processed,
      * Fail if 'command' doesn't accept an argument (%s) but there is one,
@@ -342,7 +345,7 @@ static void _set_command (const char **command, const char *value)
 }
 
 #if WITH_GENDERS
-static void _push_genders_hosts(hostlist_t targets, char *s)
+static void _push_genders_hosts(struct hostlist *targets, char *s)
 {
     genders_t g;
     char **nodes;
@@ -362,7 +365,7 @@ static void _push_genders_hosts(hostlist_t targets, char *s)
     if (n == 0)
         err_exit(false, "genders expression did not match any nodes");
     for (i = 0; i < n; i++) {
-        if (!hostlist_push(targets, nodes[i]))
+        if (hostlist_append(targets, nodes[i]) < 0)
             err_exit(false, "hostlist error");
     }
 }

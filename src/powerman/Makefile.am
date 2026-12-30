@@ -1,6 +1,7 @@
 AM_CFLAGS = @WARNING_CFLAGS@
 
 AM_CPPFLAGS = \
+	-I$(top_srcdir)/src/libhostlist \
 	-I$(top_srcdir)/src/liblsd \
 	-I$(top_srcdir)/src/libcommon
 
@@ -21,6 +22,7 @@ powerman_SOURCES = \
 	powerman.c
 
 powerman_LDADD = \
+	$(top_builddir)/src/libhostlist/libhostlist.la \
 	$(top_builddir)/src/liblsd/liblsd.la \
 	$(top_builddir)/src/libcommon/libcommon.la \
 	$(LIBGENDERS)
@@ -58,6 +60,7 @@ powermand_SOURCES = \
 	powermand.c
 
 powermand_LDADD = \
+	$(top_builddir)/src/libhostlist/libhostlist.la \
 	$(top_builddir)/src/liblsd/liblsd.la \
 	$(top_builddir)/src/libcommon/libcommon.la \
 	$(LIBWRAP)
@@ -82,6 +85,7 @@ test_pluglist_SOURCES = test/pluglist.c
 test_pluglist_LDADD = \
 	$(builddir)/pluglist.o \
 	$(top_builddir)/src/libcommon/libcommon.la \
+	$(top_builddir)/src/libhostlist/libhostlist.la \
 	$(top_builddir)/src/liblsd/liblsd.la
 
 test_apiclient_SOURCES = test/apiclient.c

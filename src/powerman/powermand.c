@@ -26,7 +26,6 @@
 #include <limits.h>
 
 #include "list.h"
-#include "hostlist.h"
 #include "parse_util.h"
 #include "xmalloc.h"
 #include "xpoll.h"

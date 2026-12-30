@@ -784,6 +784,8 @@ static void makeNode(char *nodestr, char *devstr, char *plugstr)
             _errormsg("more nodes than plugs");
         case EPL_NONODES:
             _errormsg("more plugs than nodes");
+        case EPL_BADLIST:
+            _errormsg("invalid node or plug list");
         default:
             break;
     }

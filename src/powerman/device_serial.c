@@ -25,7 +25,6 @@
 #include <sys/time.h>
 
 #include "cbuf.h"
-#include "hostlist.h"
 #include "list.h"
 #include "parse_util.h"
 #include "xpoll.h"

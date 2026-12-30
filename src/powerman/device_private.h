@@ -164,10 +164,10 @@ typedef void (*DiagPrintf) (int client_id, const char *fmt, ...)
 #define MAX_DEV_BUF     1024*64
 
 void dev_add(Device * dev);
-int dev_enqueue_actions(int com, hostlist_t hl, ActionCB complete_fun,
+int dev_enqueue_actions(int com, struct hostlist *hl, ActionCB complete_fun,
                         VerbosePrintf vpf_fun, DiagPrintf dpf_fun,
                         int client_id, ArgList arglist);
-bool dev_check_actions(int com, hostlist_t hl);
+bool dev_check_actions(int com, struct hostlist *hl);
 
 Device *dev_create(const char *name);
 void dev_destroy(Device * dev);
