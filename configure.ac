@@ -120,6 +120,7 @@ AC_CONFIG_FILES( \
   src/Makefile \
   src/liblsd/Makefile \
   src/libczmq/Makefile \
+  src/libhostlist/Makefile \
   src/libcommon/Makefile \
   src/powerman/Makefile \
   src/httppower/Makefile \
