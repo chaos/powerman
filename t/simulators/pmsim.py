@@ -1388,6 +1388,50 @@ class OpenBMC(Device):
         self.reply("null")
 
 
+@model("redfish")
+class Redfish(Device):
+    """Redfish API, as driven through httppower.
+
+    This simulates httppower talking to a Redfish BMC, so commands are
+    httppower's "auth", "get", and "post", and replies are JSON.  Only the
+    URLs that redfish-supermicro.dev uses are simulated.  Credentials are
+    not checked.
+    """
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.power = False
+
+    def prompt(self):
+        return "httppower> "
+
+    def unknown(self, line):
+        self.write("Error\n")
+
+    def reply(self):
+        self.write('{\n"PowerState":"%s",\n}\n' % ("On" if self.power else "Off"))
+
+    @command(r"auth \S+")
+    def auth(self):
+        pass
+
+    @command(r"get (\S+)")
+    def get(self, url):
+        if "redfish" not in url:
+            return self.unknown(url)
+        self.reply()
+
+    @command(r"post redfish/v1/Systems/1/Actions/ComputerSystem.Reset (\S+)")
+    def reset(self, data):
+        if "On" in data or "ForceRestart" in data:
+            self.power = True
+        elif "ForceOff" in data:
+            self.power = False
+        else:
+            return self.unknown(data)
+        self.reply()
+
+
 def accept_one(port):
     """Listen on all addresses for PORT and return one accepted socket."""
     listeners = []

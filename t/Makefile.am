@@ -75,22 +75,3 @@ EXTRA_DIST= \
 	etc/redfishpower-plugsub-blades.dev \
 	etc/redfishpower-parents-2-levels.dev \
 	etc/redfishpower-parents-3-levels.dev
-
-
-AM_CFLAGS = @WARNING_CFLAGS@
-
-AM_CPPFLAGS = \
-	-I$(top_srcdir)/src/libcommon \
-	-I$(top_srcdir)/src/liblsd \
-	-I$(top_srcdir)/src/powerman
-
-common_ldadd = \
-	$(top_builddir)/src/liblsd/liblsd.la \
-	$(top_builddir)/src/libcommon/libcommon.la
-
-check_PROGRAMS = \
-	simulators/redfish-httppower
-
-
-simulators_redfish_httppower_SOURCES = simulators/redfish-httppower.c
-simulators_redfish_httppower_LDADD = $(common_ldadd)
