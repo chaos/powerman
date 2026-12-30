@@ -963,6 +963,117 @@ class DLI(Device):
         self.write(self.POST)
 
 
+@model("cyclades-pm8", "cyclades-pm10", "cyclades-pm20", "cyclades-pm42")
+class Cyclades(Device):
+    """Cyclades AlterPath PM8, PM10, PM20, or PM42.
+
+    Log in as admin with password pm8.  Plugs are numbered from 1, and
+    "1-N" names all N plugs.  "exit" pauses for a second and returns to
+    the login prompt.  Only the commands the device scripts use are
+    simulated.
+    """
+
+    PLUGS = {
+        "cyclades-pm8": 8,
+        "cyclades-pm10": 10,
+        "cyclades-pm20": 20,
+        "cyclades-pm42": 42,
+    }
+    BANNER = (
+        "AlterPath PM\n"
+        "Copyright (c) 2002-2003 Cyclades Corporation\n"
+        "V 1.0.9a Jun 26, 2003\n\n"
+    )
+    BANNER_PM42 = (
+        "AlterPath PM\n"
+        "Copyright (c) 2007 Avocent Corporation\n"
+        "V 1.9.1 May 2, 2007\n"
+        "[PM]: IPDU: 1\n"
+        "[PM]: OUT: 42\n"
+    )
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.pm42 = self.model == "cyclades-pm42"
+        self.num_plugs = self.PLUGS[self.model]
+        self.plug = ["OFF"] * self.num_plugs
+        self.all = "1-%d" % self.num_plugs
+        self.state = "user"
+        self.user = None
+
+    def banner(self):
+        return self.BANNER_PM42 if self.pm42 else self.BANNER
+
+    def prompt(self):
+        return {"user": "Username: ", "password": "Password: "}.get(self.state, "pm>")
+
+    def unknown(self, line):
+        self.write("Input error\r\n\r\n")
+
+    def dispatch(self, line):
+        if self.state == "user":
+            self.user = line
+            self.state = "password"
+        elif self.state == "password":
+            ok = self.user == "admin" and line == "pm8"
+            self.state = "command" if ok else "user"
+        else:
+            super().dispatch(line)
+
+    def plugs(self, arg):
+        """Convert "N" or the all-plugs range to indices, or None."""
+        if arg == self.all:
+            return list(range(self.num_plugs))
+        if arg.isdigit() and 1 <= int(arg) <= self.num_plugs:
+            return [int(arg) - 1]
+        return None
+
+    @command(r"")
+    def empty(self):
+        pass
+
+    @command(r"exit")
+    def exit(self):
+        time.sleep(1)
+        self.state = "user"
+        self.write(self.banner())
+
+    @command(r"status (\S+)")
+    def status(self, arg):
+        if arg != self.all:
+            return self.unknown(arg)
+        # Outlets 1-10 are right aligned and 11 and up are left aligned,
+        # as on the PM20 and PM42.
+        if self.pm42:
+            self.write(
+                " Outlet Name" + " " * 20 + "Status          Interval (s)    Users\n"
+            )
+            suffix = "    0.0"
+        else:
+            self.write(" Outlet         Name            Status          Users\n")
+            suffix = ""
+        for i, state in enumerate(self.plug):
+            n = i + 1
+            if self.pm42 or n > 10:
+                col = " %-31d" % n
+            else:
+                col = "%2d%30s" % (n, "")
+            self.write("%sUnlocked %s%s\n" % (col, state, suffix))
+
+    @command(r"(on|off) (\S+)")
+    def onoff(self, cmd, arg):
+        plugs = self.plugs(arg)
+        if plugs is None:
+            return self.unknown(arg)
+        if cmd == "on":
+            state = "ON " if self.pm42 else "ON"
+        else:
+            state = "OFF"
+        for n in plugs:
+            self.plug[n] = state
+            self.write("%d: Outlet turned %s.\n" % (n + 1, cmd))
+
+
 def accept_one(port):
     """Listen on all addresses for PORT and return one accepted socket."""
     listeners = []

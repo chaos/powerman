@@ -89,7 +89,6 @@ common_ldadd = \
 	$(top_builddir)/src/libcommon/libcommon.la
 
 check_PROGRAMS = \
-	simulators/cyclades \
 	simulators/ipmipower \
 	simulators/ilom \
 	simulators/lom \
@@ -102,9 +101,6 @@ simulators_ilom_LDADD = $(common_ldadd)
 
 simulators_lom_SOURCES = simulators/lom.c
 simulators_lom_LDADD = $(common_ldadd)
-
-simulators_cyclades_SOURCES = simulators/cyclades.c
-simulators_cyclades_LDADD = $(common_ldadd)
 
 simulators_ipmipower_SOURCES = simulators/ipmipower.c
 simulators_ipmipower_LDADD = $(common_ldadd)
