@@ -23,7 +23,9 @@ To add a model, subclass Device, decorate the subclass with @model(NAME),
 or @model(NAME, NAME, ...) for variants that share one class,
 and decorate a method with @command(REGEX) for each command the device
 accepts.  The method is called with the match groups as arguments.  The
-first command whose regex matches the whole input line wins.
+first command whose regex matches the whole input line wins.  A device
+with menus can set self.state and give each command the state it is
+valid in.
 
 This program must run on python 3.6.
 """
@@ -54,11 +56,16 @@ def model(*names):
     return register
 
 
-def command(pattern):
-    """Method decorator that binds a command regex to a handler."""
+def command(pattern, state=None):
+    """Method decorator that binds a command regex to a handler.
+
+    If STATE is set, the command is only accepted while the device's
+    "state" attribute equals it, e.g. while a particular menu is active.
+    """
 
     def bind(func):
         func.pattern = re.compile(pattern)
+        func.state = state
         return func
 
     return bind
@@ -96,6 +103,7 @@ class Device:
         self.model = args.model
         self.infile = infile
         self.outfile = outfile
+        self.state = None
         self.running = True
         self.commands = []
         for attr in dir(type(self)):
@@ -135,6 +143,9 @@ class Device:
 
     def dispatch(self, line):
         for pattern, handler in self.commands:
+            state = handler.__func__.state
+            if state is not None and state != self.state:
+                continue
             m = pattern.fullmatch(line)
             if m:
                 handler(*m.groups())
@@ -474,6 +485,228 @@ class Icebox(Device):
             return self.unknown("")
         self.beacon[n] = state.upper()
         self.ok()
+
+
+@model("baytech-rpc3-nc", "baytech-rpc3-de", "baytech-rpc28-nc")
+class BaytechNC(Device):
+    """BayTech RPC3-NC, RPC-3/4(A)DE, or RPC-28-NC.
+
+    These have a command line interface with no login.  Plugs are numbered
+    from 1, and plug 0 means all plugs.  The RPC-28 alternates between two
+    prompts, which the device script must handle.  Only the commands that
+    the device scripts use are simulated.
+    """
+
+    CONFIG = {
+        "baytech-rpc3-nc": {
+            "plugs": 8,
+            "prompts": ["RPC3-NC>"],
+            "banner": "\r\n\r\nRPC3-NC Series\r\n(C) 2002 by BayTech\r\nF4.00\r\n"
+            "\r\nOption(s) Installed:\r\nTrue RMS Current\r\n"
+            "Internal Temperature\r\nTrue RMS Voltage\r\n\r\n",
+            "header": "\r\n\r\n   Average Power:     338 Watts\r\n"
+            "True RMS Voltage:   120.9 Volts\r\n"
+            "True RMS Current:     2.9 Amps\r\n"
+            "Maximum Detected:     4.3 Amps\r\n"
+            " Circuit Breaker:       Good\r\n\r\n"
+            "Internal Temperature:  40.0 C\r\n\r\n\r\n",
+            "outlet": ["%2d)...Outlet %2d       : %s          \r\n"],
+            "footer": '\r\nType "Help" for a list of commands\r\n\r\n',
+        },
+        "baytech-rpc3-de": {
+            "plugs": 8,
+            "prompts": ["RPC-4>"],
+            "banner": "\r\n\r\nRPC-3/4(A)DE Series\r\n(C) 2004 BayTech\r\nF1.08\r\n"
+            "\r\nOption(s) Installed:\r\nTrue RMS Voltage\r\n"
+            "True RMS Current\r\nInternal Temperature\r\n\r\n",
+            "header": "\r\n\r\n" + "-" * 79 + "\r\n"
+            "|    Outlet      | True RMS  | Peak RMS  |  True RMS   |"
+            "   Average  |  Volt-  |\r\n"
+            "|    Group       |  Current  |  Current  |   Voltage   |"
+            "    Power   |  Amps   |\r\n" + "-" * 79 + "\r\n"
+            "|  Outlet  1-4   |  1.8 Amps |  2.3 Amps | 122.5 Volts |"
+            "  216 Watts |  220 VA |\r\n"
+            "|  Outlet  5-8   |  2.4 Amps |  5.0 Amps | 122.1 Volts |"
+            "  269 Watts |  277 VA |\r\n" + "-" * 79 + "\r\n"
+            "\r\nInternal Temperature:  78.8 F\r\n\r\n"
+            "Switch 1: Open 2: Open\r\n\r\n",
+            "outlet": ["%2d)...Outlet %2d       : %s           \r\n"],
+            "footer": "\r\n\r\nType Help for a list of commands\r\n\r\n",
+        },
+        "baytech-rpc28-nc": {
+            "plugs": 20,
+            "prompts": ["RPC-28A>", "RPC-28>"],
+            "banner": "RPC-28 Series\n(C) 2000 by BayTech\nF3.01\n\n"
+            "Option(s) Installed:\nTrue RMS Current\nInternal Temperature\n"
+            "True RMS Voltage\n\n",
+            "header": "\r\n                    Outlet  1-10         Outlet 11-21 \r\n"
+            "   Average Power:     619 Watts     :        5 Watts \r\n"
+            "True RMS Voltage:   117.9 Volts     :    118.8 Volts \r\n"
+            "True RMS Current:     5.4 Amps      :      0.1 Amps\r\n"
+            "Maximum Detected:     6.9 Amps      :      2.8 Amps\r\n"
+            " Circuit Breaker:       Good        :        Good  \r\n\r\n"
+            "Internal Temperature:  30.0 C\r\n\r\n\r\n",
+            "outlet": [
+                "%2d)...Outlet %2d       : %s          ",
+                "%2d)...Outlet %2d       : %s          \r\n",
+            ],
+            "footer": '\r\nType "Help" for a list of commands\r\n\r\n',
+        },
+    }
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.config = self.CONFIG[self.model]
+        self.plug = ["Off"] * self.config["plugs"]
+        self.seq = 0
+
+    def banner(self):
+        return self.config["banner"]
+
+    def prompt(self):
+        prompts = self.config["prompts"]
+        self.seq += 1
+        return prompts[(self.seq - 1) % len(prompts)]
+
+    def unknown(self, line):
+        self.write("Input error\r\n\r\n")
+
+    def outlets(self):
+        """Return the outlet status lines."""
+        fmts = self.config["outlet"]
+        return "".join(
+            fmts[i % len(fmts)] % (i + 1, i + 1, state)
+            for i, state in enumerate(self.plug)
+        )
+
+    @command(r"")
+    def empty(self):
+        pass
+
+    @command(r"logoff|logout|exit")
+    def logoff(self):
+        self.running = False
+
+    @command(r"status")
+    def status(self):
+        c = self.config
+        self.write(c["header"] + self.outlets() + c["footer"])
+
+    @command(r"(on|off) (\d+)")
+    def onoff(self, cmd, arg):
+        n = int(arg)
+        state = "On " if cmd == "on" else "Off"
+        if n == 0:
+            self.plug = [state] * len(self.plug)
+        elif n <= len(self.plug):
+            self.plug[n - 1] = state
+        else:
+            self.unknown(arg)
+
+
+@model("baytech-rpc3")
+class BaytechRPC3(Device):
+    """BayTech RPC-3, which has a password and a menu system.
+
+    After the password "baytech", select 1 from the main menu to reach
+    outlet control, where the outlet status is shown before each prompt.
+    Only the commands that the device script uses are simulated.
+    """
+
+    NUM_PLUGS = 8
+    WELCOME = (
+        "\r\n\r\n\r\n        RPC-3 Telnet Host\r\n"
+        "    Revision F 5.01, (C) 2001 \r\n"
+        "    Bay Technical Associates\r\n"
+        "    Unit ID: BT RPC3-20\r\n"
+    )
+    LOGIN = "\r\n    Enter password>"
+    BANNER = (
+        "  Option(s) installed:\r\n  True RMS Current\r\n"
+        "  Internal Temperature\r\n\r\n\r\n"
+    )
+    MENU = (
+        "\r\n  RPC-3 Menu:\r\n\r\n"
+        "    1)...Outlet Control\r\n"
+        "    2)...Manage Users\r\n"
+        "    3)...Configuration\r\n"
+        "    4)...Unit Status\r\n"
+        "    5)...Reset Unit\r\n"
+        "    6)...Logout\r\n\r\n"
+        "  Enter Selection>"
+    )
+    OUTLET_HEADER = (
+        "  True RMS current:  1.7 Amps\r\n"
+        "  Maximum Detected:  2.5 Amps\r\n\r\n"
+        "  Internal Temperature: 32.0 C\r\n\r\n"
+        "  Circuit Breaker: On \r\n\r\n"
+        "  Selection   Outlet    Outlet   Power\r\n"
+        "    Number     Name     Number   Status\r\n"
+    )
+    OUTLET = "      %d       Outlet %d    %d       %s \r\n"
+    OUTLET_FOOTER = '\r\n  Type "Help" for a list of commands\r\n\r\n'
+    PROMPT = "  RPC-3>"
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.plug = ["Off"] * self.NUM_PLUGS
+        self.state = "login"
+
+    def banner(self):
+        return self.WELCOME
+
+    def prompt(self):
+        if self.state == "login":
+            return self.LOGIN
+        if self.state == "menu":
+            return self.MENU
+        outlets = "".join(
+            self.OUTLET % (i + 1, i + 1, i + 1, state)
+            for i, state in enumerate(self.plug)
+        )
+        return self.OUTLET_HEADER + outlets + self.OUTLET_FOOTER + self.PROMPT
+
+    def unknown(self, line):
+        if self.state == "login":
+            self.write("    Invalid password.\r\n\r\n")
+        else:
+            self.write("\r\n  Input error.\r\n\r\n")
+
+    @command(r"baytech", state="login")
+    def login(self):
+        self.write(self.BANNER)
+        self.state = "menu"
+
+    @command(r"1", state="menu")
+    def outlet_control(self):
+        self.state = "outlet"
+
+    @command(r"6", state="menu")
+    def menu_logout(self):
+        self.running = False
+
+    @command(r"menu", state="outlet")
+    def menu(self):
+        self.state = "menu"
+
+    @command(r"logout", state="outlet")
+    def logout(self):
+        self.running = False
+
+    @command(r"status", state="outlet")
+    def status(self):
+        pass
+
+    @command(r"(on|off) (\d+)", state="outlet")
+    def onoff(self, cmd, arg):
+        n = int(arg)
+        state = "On " if cmd == "on" else "Off"
+        if n == 0:
+            self.plug = [state] * self.NUM_PLUGS
+        elif n <= self.NUM_PLUGS:
+            self.plug[n - 1] = state
+        else:
+            self.unknown(arg)
 
 
 def accept_one(port):
