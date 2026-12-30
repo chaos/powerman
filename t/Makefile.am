@@ -39,7 +39,6 @@ TESTSCRIPTS = \
 	t0028-issues.t \
 	t0029-redfish.t \
 	t0030-heartbeat-stonith.t \
-	t0031-llnl-mcr-cluster.t \
 	t0032-list.t \
 	t0033-valgrind.t \
 	t0034-redfishpower.t \
@@ -67,7 +66,6 @@ EXTRA_DIST= \
 	sharness.sh \
 	sharness.d \
 	etc/sierra_plugs.conf \
-	etc/mcr_plugs.conf \
 	etc/vpc.dev \
 	etc/redfishpower-setplugs.dev \
 	etc/redfishpower-setpath.dev \
