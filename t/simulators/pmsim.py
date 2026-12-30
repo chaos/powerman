@@ -1325,6 +1325,69 @@ class Lom(SunSP):
             self.printf("Scheduled platform %s", state.lower())
 
 
+@model("openbmc")
+class OpenBMC(Device):
+    """OpenBMC REST API, as driven through httppower.
+
+    This simulates httppower talking to the BMC, so commands are
+    httppower's "get", "post", and "put", and replies are JSON.  Only the
+    URLs that openbmc.dev uses are simulated.
+    """
+
+    UNAUTHENTICATED = (
+        '{\n"data": {\n"description": "Login required"\n},\n'
+        '"message": "401 Unauthorized",\n"status": "error"\n}\n'
+    )
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.authenticated = False
+        self.power = False
+
+    def prompt(self):
+        return "httppower> "
+
+    def unknown(self, line):
+        self.write("Error\n")
+
+    def reply(self, data):
+        self.write('{\n"data": %s,\n"message": "200 OK",\n"status": "ok"\n}\n' % data)
+
+    @command(r"post login \S+")
+    def login(self):
+        self.authenticated = True
+        self.reply("\"User 'root' logged in\"")
+
+    @command(r"post logout \S+")
+    def logout(self):
+        if self.authenticated:
+            self.authenticated = False
+            self.reply("\"User 'root' logged in\"")
+        else:
+            self.reply('"No user logged in"')
+
+    @command(r"get (\S+)")
+    def get(self, url):
+        if not self.authenticated:
+            return self.write(self.UNAUTHENTICATED)
+        if "CurrentPowerState" not in url:
+            return self.unknown(url)
+        state = "On" if self.power else "Off"
+        self.reply('"xyz.openbmc_project.State.Chassis.PowerState.%s"' % state)
+
+    @command(r"put xyz/openbmc_project/state/host0/attr/RequestedHostTransition (\S+)")
+    def transition(self, data):
+        if not self.authenticated:
+            return self.write(self.UNAUTHENTICATED)
+        if "On" in data or "Reboot" in data:
+            self.power = True
+        elif "Off" in data:
+            self.power = False
+        else:
+            return self.unknown(data)
+        self.reply("null")
+
+
 def accept_one(port):
     """Listen on all addresses for PORT and return one accepted socket."""
     listeners = []

@@ -89,12 +89,8 @@ common_ldadd = \
 	$(top_builddir)/src/libcommon/libcommon.la
 
 check_PROGRAMS = \
-	simulators/openbmc-httppower \
 	simulators/redfish-httppower
 
-
-simulators_openbmc_httppower_SOURCES = simulators/openbmc-httppower.c
-simulators_openbmc_httppower_LDADD = $(common_ldadd)
 
 simulators_redfish_httppower_SOURCES = simulators/redfish-httppower.c
 simulators_redfish_httppower_LDADD = $(common_ldadd)
