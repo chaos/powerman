@@ -8,6 +8,23 @@ Copyright: 2001 The Regents of the University of California
 Copyright: 2007 Lawrence Livermore National Security, LLC
 License: GPL-2+
 
+Files: src/libczmq/*
+Copyright: the CZMQ contributors
+License: MPL-2.0
+ Copied from CZMQ <https://github.com/zeromq/czmq> via flux-core.
+ .
+ On Debian systems, the complete text of the Mozilla Public License
+ version 2.0 can be found in "/usr/share/common-licenses/MPL-2.0".
+
+# Listed after src/libczmq/* so that it applies to czmq.h.
+Files: src/libhostlist/* src/libczmq/czmq.h
+Copyright: 2018-2021 Lawrence Livermore National Security, LLC
+License: LGPL-3
+ Copied from flux-core <https://github.com/flux-framework/flux-core>.
+ .
+ On Debian systems, the complete text of the GNU Lesser General
+ Public License version 3 can be found in "/usr/share/common-licenses/LGPL-3".
+
 Files: debian/*
 Copyright: 2024 Jim Garlick <garlick.jim@gmail.com>
 License: GPL-3+
