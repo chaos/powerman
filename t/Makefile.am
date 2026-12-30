@@ -69,6 +69,7 @@ EXTRA_DIST= \
 	sharness.d \
 	etc/sierra_plugs.conf \
 	etc/vpc.dev \
+	etc/valgrind.supp \
 	etc/redfishpower-setplugs.dev \
 	etc/redfishpower-setpath.dev \
 	etc/redfishpower-plugsub.dev \
