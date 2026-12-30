@@ -84,6 +84,11 @@ AC_SNMPPOWER
 AC_GENDERS
 
 ##
+# Check for python, for test suite device simulators
+##
+AC_TEST_SIMULATORS
+
+##
 # Check for systemd
 ##
 RRA_WITH_SYSTEMD_UNITDIR
