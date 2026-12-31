@@ -4,11 +4,15 @@ test_description='Check that fixes to issues stay fixed'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
 devicesdir=$SHARNESS_TEST_SRCDIR/../etc/devices
-simdir=$SHARNESS_BUILD_DIRECTORY/t/simulators
-vpcd=$simdir/vpcd
+vpcd="$pmsim virtual"
 vpcdev=$SHARNESS_TEST_SRCDIR/etc/vpc.dev
 
 # Use port = 11000 + test number
@@ -93,7 +97,7 @@ test_expect_success 'issue#14: create config for ipmipower auth parse error' '
 	cat >powerman_issue14.conf <<-EOT
 	listen "$testaddr"
 	include "$devicesdir/ipmipower.dev"
-	device "d0" "ipmipower" "$simdir/ipmipower --auth-failure -h t[0-15] |&"
+	device "d0" "ipmipower" "$pmsim ipmipower --auth-failure -h t[0-15] |&"
 	node "t[0-15]" "d0"
 	EOT
 '
@@ -293,6 +297,29 @@ test_expect_success 'issue#165: %s with no target is replaced by nothing' '
 test_expect_success 'issue#165: stop powerman daemon' '
 	kill -15 $(cat powermand_issue165.pid) &&
 	wait
+'
+
+# powermand exited on a malformed hostlist from a client, because the
+# old liblsd hostlist called a fatal error handler.  It now replies with
+# a hostlist error and keeps running.
+test_expect_success 'bad hostlist: create config' '
+	cat >powerman_badhl.conf <<-EOT
+	include "$vpcdev"
+	device "test0" "vpc" "$vpcd |&"
+	node "t[0-15]" "test0"
+	EOT
+'
+test_expect_success 'bad hostlist: powermand rejects bad ranges and survives' '
+	$powermand --stdio -c powerman_badhl.conf >badhl.out <<-EOT &&
+	status t[5-1]
+	status t[a-b]
+	status t[0-100000000]
+	nodes
+	quit
+	EOT
+	test $(grep -c "205 Hostlist error: invalid range" badhl.out) -eq 3 &&
+	grep "306 t\[0-15\]" badhl.out &&
+	grep "101 Goodbye" badhl.out
 '
 
 test_done

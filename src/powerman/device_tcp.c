@@ -36,7 +36,6 @@
 #include <sys/time.h>
 
 #include "list.h"
-#include "hostlist.h"
 #include "cbuf.h"
 #include "parse_util.h"
 #include "xmalloc.h"

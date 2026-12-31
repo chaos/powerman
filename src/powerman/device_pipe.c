@@ -27,7 +27,6 @@
 #include <sys/wait.h>
 #include <signal.h>
 
-#include "hostlist.h"
 #include "list.h"
 #include "cbuf.h"
 #include "parse_util.h"

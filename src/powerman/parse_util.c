@@ -48,13 +48,13 @@
 
 typedef struct {
     char *name;
-    hostlist_t hl;
+    struct hostlist *hl;
 } alias_t;
 
 static bool         conf_use_tcp_wrap = false;
 static int          conf_plug_log_level = LOG_DEBUG;    /* syslog level */
 static List         conf_listen = NULL;     /* list of host:port strings */
-static hostlist_t   conf_nodes = NULL;
+static struct hostlist *conf_nodes = NULL;
 static List         conf_aliases = NULL;    /* list of alias_t's */
 
 static bool _validate_config(void);
@@ -73,7 +73,8 @@ void conf_init(char *filename)
 
     conf_listen = list_create((ListDelF) xfree);
 
-    conf_nodes = hostlist_create(NULL);
+    if (!(conf_nodes = hostlist_create()))
+        err_exit(true, "hostlist_create");
 
     conf_aliases = list_create((ListDelF) _alias_destroy);
 
@@ -118,22 +119,16 @@ static bool _validate_config(void)
     /* make sure aliases do not point to bogus node names */
     itr = list_iterator_create(conf_aliases);
     while ((a = list_next(itr)) != NULL) {
-        hostlist_iterator_t hitr = hostlist_iterator_create(a->hl);
-        char *host;
+        const char *host = hostlist_first(a->hl);
 
-        if (hitr == NULL)
-            err_exit(false, "hostlist_iterator_create failed");
-        while ((host = hostlist_next(hitr)) != NULL) {
+        for (; host != NULL; host = hostlist_next(a->hl)) {
             if (!conf_node_exists(host)) {
                 err(false, "alias '%s' references nonexistent node '%s'",
                         a->name, host);
                 valid = false;
-                free(host);
                 break;
-            } else
-                free(host);
+            }
         }
-        hostlist_iterator_destroy(hitr);
     }
     list_iterator_destroy(itr);
 
@@ -155,7 +150,7 @@ static bool _validate_config(void)
  * Node conf_nodes list.
  */
 
-bool conf_node_exists(char *node)
+bool conf_node_exists(const char *node)
 {
     int res;
 
@@ -165,28 +160,27 @@ bool conf_node_exists(char *node)
 
 bool conf_addnodes(char *nodelist)
 {
-    hostlist_t hl = hostlist_create(nodelist);
-    hostlist_iterator_t itr = hostlist_iterator_create(hl);
-    char *node;
+    struct hostlist *hl;
+    const char *node;
     int res = true;
 
-    while ((node = hostlist_next(itr))) {
+    if (!(hl = hostlist_decode(nodelist)))
+        return false;
+    node = hostlist_first(hl);
+    for (; node; node = hostlist_next(hl)) {
         if (conf_node_exists(node)) {
-            free(node);
             res = false;
             break;
-        } else {
-            hostlist_push(conf_nodes, node);
-            free(node);
         }
+        if (hostlist_append(conf_nodes, node) < 0)
+            err_exit(true, "hostlist_append");
     }
-    hostlist_iterator_destroy(itr);
     hostlist_destroy(hl);
 
     return res;
 }
 
-hostlist_t conf_getnodes(void)
+struct hostlist *conf_getnodes(void)
 {
     return conf_nodes;
 }
@@ -263,44 +257,49 @@ void conf_set_plug_log_level(char *level_string)
  * Manage a list of nodename aliases.
  */
 
-static int _alias_match(alias_t *a, char *name)
+static int _alias_match(alias_t *a, const char *name)
 {
     return (strcmp(a->name, name) == 0);
 }
 
 /* Expand any aliases present in hostlist.
  * N.B. Aliases cannot contain other aliases.
+ * Return 0 on success, -1 on failure with errno set.
  */
-void conf_exp_aliases(hostlist_t hl)
+int conf_exp_aliases(struct hostlist *hl)
 {
-    hostlist_iterator_t itr = NULL;
-    hostlist_t newhosts = hostlist_create(NULL);
-    char *host;
+    struct hostlist *newhosts;
+    const char *host;
+    int rc = -1;
+
+    if (!(newhosts = hostlist_create()))
+        return -1;
 
     /* Put the expansion of any aliases in the hostlist into 'newhosts',
-     * deleting the original reference from the hostlist.
+     * removing the alias from the hostlist.  After
+     * hostlist_remove_current(), hostlist_next() returns the host that
+     * followed the removed one.
      */
-    if (newhosts == NULL)
-        err_exit(false, "hostlist_create failed");
-    if ((itr = hostlist_iterator_create(hl)) == NULL)
-        err_exit(false, "hostlist_iterator_create failed");
-    while ((host = hostlist_next(itr)) != NULL) {
+    host = hostlist_first(hl);
+    for (; host != NULL; host = hostlist_next(hl)) {
         alias_t *a;
 
-        a = list_find_first(conf_aliases, (ListFindF) _alias_match, host);
+        a = list_find_first(conf_aliases, (ListFindF) _alias_match,
+                            (void *)host);
         if (a) {
-            hostlist_delete_host(hl, host);
-            hostlist_push_list(newhosts, a->hl);
-            hostlist_iterator_reset(itr); /* not sure of itr position after
-                                             insertion/deletion so reset */
+            if (hostlist_append_list(newhosts, a->hl) < 0
+                || hostlist_remove_current(hl) < 0)
+                goto done;
         }
-        free(host);
     }
-    hostlist_iterator_destroy(itr);
 
     /* dump the contents of 'newhosts' into the hostlist */
-    hostlist_push_list(hl, newhosts);
+    if (hostlist_append_list(hl, newhosts) < 0)
+        goto done;
+    rc = 0;
+done:
     hostlist_destroy(newhosts);
+    return rc;
 }
 
 static void _alias_destroy(alias_t *a)
@@ -319,7 +318,7 @@ static alias_t *_alias_create(char *name, char *hosts)
     if (!list_find_first(conf_aliases, (ListFindF) _alias_match, name)) {
         a = (alias_t *)xmalloc(sizeof(alias_t));
         a->name= xstrdup(name);
-        a->hl = hostlist_create(hosts);
+        a->hl = hostlist_decode(hosts);
         if (a->hl == NULL) {
             _alias_destroy(a);
             a = NULL;

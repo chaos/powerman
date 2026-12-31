@@ -4,10 +4,14 @@ test_description='Cover ifon and ifoff script statements'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='skipping ifon/ifoff tests, python simulators unavailable'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-simdir=$SHARNESS_BUILD_DIRECTORY/t/simulators
-vpcd=$simdir/vpcd
+vpcd="$pmsim virtual"
 
 # Use port = 11000 + test number
 # That way there won't be port conflicts with make -j

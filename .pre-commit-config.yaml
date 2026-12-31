@@ -1,0 +1,39 @@
+# Lint and format checks, run by CI on every pull request.
+#
+# To run them locally on each commit, install pre-commit and enable the
+# git hook once per clone:
+#
+#   pip install pre-commit
+#   pre-commit install
+#
+# To check the whole tree as CI does:
+#
+#   pre-commit run --all-files
+#
+# For now these cover only the python test suite device simulators.
+files: '^t/simulators/.*\.py$'
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-shebang-scripts-are-executable
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # ruff cannot target python older than 3.7, so use vermin to check
+  # that the simulators still run on python 3.6 (RHEL 8).
+  - repo: https://github.com/netromdk/vermin
+    rev: v1.9.3
+    hooks:
+      - id: vermin
+        args: ['-t=3.6-', '--violations']

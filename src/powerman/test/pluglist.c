@@ -63,15 +63,16 @@ int main(int argc, char *argv[])
 		usage();
 
 	if (hwplugs) {
-		hostlist_t hl = hostlist_create(hwplugs);
-		hostlist_iterator_t itr = hostlist_iterator_create(hl);
+		struct hostlist *hl = hostlist_decode(hwplugs);
 		List l = list_create((ListDelF)xfree);
-		char *plug;
+		const char *plug;
 
-		while ((plug = hostlist_next(itr)))
+		if (!hl)
+			err_exit(false, "invalid hostlist: %s", hwplugs);
+		plug = hostlist_first(hl);
+		for (; plug; plug = hostlist_next(hl))
 			list_append(l, xstrdup(plug));
 
-		hostlist_iterator_destroy(itr);
 		hostlist_destroy(hl);
 		pl = pluglist_create(l);
 		list_destroy(l);
@@ -93,6 +94,9 @@ int main(int argc, char *argv[])
 			break;
 		case EPL_NONODES:
 			fprintf(stderr, "more plugs than nodes\n");
+			break;
+		case EPL_BADLIST:
+			fprintf(stderr, "invalid node or plug list\n");
 			break;
 		case EPL_SUCCESS:
 			break;

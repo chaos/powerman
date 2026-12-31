@@ -38,7 +38,7 @@ struct pluglist {
     bool            hardwired;
 };
 
-static Plug *_create_plug(char *name)
+static Plug *_create_plug(const char *name)
 {
     Plug *plug = (Plug *) xmalloc(sizeof(Plug));
 
@@ -125,7 +125,7 @@ void pluglist_destroy(PlugList pl)
     xfree(pl);
 }
 
-static Plug *_pluglist_find_any(PlugList pl, char *name)
+static Plug *_pluglist_find_any(PlugList pl, const char *name)
 {
     PlugListIterator itr = pluglist_iterator_create(pl);
     Plug *plug;
@@ -142,7 +142,8 @@ static Plug *_pluglist_find_any(PlugList pl, char *name)
 /* Assign a node name to an existing Plug.
  * Create Plug if Plug with name doesn't exist and Plugs are not hardwired.
  */
-static pl_err_t _pluglist_map_one(PlugList pl, char *node, char *name)
+static pl_err_t _pluglist_map_one(PlugList pl, const char *node,
+                                  const char *name)
 {
     Plug *plug = _pluglist_find_any(pl, name);
     pl_err_t res = EPL_SUCCESS;
@@ -166,7 +167,7 @@ err:
 
 /* Assign a node name to the next available plug.
  */
-static pl_err_t _pluglist_map_next(PlugList pl, char *node)
+static pl_err_t _pluglist_map_next(PlugList pl, const char *node)
 {
     Plug *plug;
     PlugListIterator pitr;
@@ -197,52 +198,48 @@ pl_err_t pluglist_map(PlugList pl, char *nodelist, char *pluglist)
      * 2) no plugs, we create plugs with same names as node names.
      */
     if (pluglist == NULL) {
-        hostlist_t nhl = hostlist_create(nodelist);
-        hostlist_iterator_t nitr = hostlist_iterator_create(nhl);
-        char *node;
+        struct hostlist *nhl;
+        const char *node;
 
-        while ((node = hostlist_next(nitr))) {
+        if (!(nhl = hostlist_decode(nodelist)))
+            return EPL_BADLIST;
+        node = hostlist_first(nhl);
+        for (; node; node = hostlist_next(nhl)) {
             if (pl->hardwired)
                 res = _pluglist_map_next(pl, node);
             else
                 res = _pluglist_map_one(pl, node, node);
-            free(node);
             if (res != EPL_SUCCESS)
                     break;
         }
 
-        hostlist_iterator_destroy(nitr);
         hostlist_destroy(nhl);
 
     /* We have a pluglist so we just map plugs to nodes.
      */
     } else {
-        hostlist_t nhl = hostlist_create(nodelist);
-        hostlist_iterator_t nitr = hostlist_iterator_create(nhl);
-        hostlist_t phl = hostlist_create(pluglist);
-        hostlist_iterator_t pitr = hostlist_iterator_create(phl);
-        char *node, *name;
+        struct hostlist *nhl = hostlist_decode(nodelist);
+        struct hostlist *phl = hostlist_decode(pluglist);
+        const char *node, *name;
 
-        while ((node = hostlist_next(nitr))) {
-            name = hostlist_next(pitr);
+        if (!nhl || !phl) {
+            hostlist_destroy(nhl);
+            hostlist_destroy(phl);
+            return EPL_BADLIST;
+        }
+        node = hostlist_first(nhl);
+        name = hostlist_first(phl);
+        for (; node; node = hostlist_next(nhl), name = hostlist_next(phl)) {
             if (name)
                 res = _pluglist_map_one(pl, node, name);
             else
                 res = EPL_NOPLUGS;
-            free(node);
-            free(name);
             if (res != EPL_SUCCESS)
                 break;
         }
-        if (res == EPL_SUCCESS) {
-            char *tmp = hostlist_next(pitr);
-            if (tmp != NULL)
-                res = EPL_NONODES;
-            free(tmp);
-        }
+        if (res == EPL_SUCCESS && name != NULL)
+            res = EPL_NONODES;
 
-        hostlist_iterator_destroy(pitr);
-        hostlist_iterator_destroy(nitr);
         hostlist_destroy(phl);
         hostlist_destroy(nhl);
     }

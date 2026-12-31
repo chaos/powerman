@@ -4,9 +4,13 @@ test_description='Check redfish-supermicro device which uses httppower'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-simdir=$SHARNESS_BUILD_DIRECTORY/t/simulators
 devicesdir=$SHARNESS_TEST_SRCDIR/../etc/devices
 
 # Use port = 11000 + test number
@@ -24,11 +28,11 @@ test_expect_success 'create powerman.conf for 5 redfish-supermicro nodes' '
 	cat >powerman.conf <<-EOT
 	listen "$testaddr"
 	include "$devicesdir/redfish-supermicro.dev"
-	device "d0" "redfish-supermicro" "$simdir/redfish-httppower |&"
-	device "d1" "redfish-supermicro" "$simdir/redfish-httppower |&"
-	device "d2" "redfish-supermicro" "$simdir/redfish-httppower |&"
-	device "d3" "redfish-supermicro" "$simdir/redfish-httppower |&"
-	device "d4" "redfish-supermicro" "$simdir/redfish-httppower |&"
+	device "d0" "redfish-supermicro" "$pmsim redfish |&"
+	device "d1" "redfish-supermicro" "$pmsim redfish |&"
+	device "d2" "redfish-supermicro" "$pmsim redfish |&"
+	device "d3" "redfish-supermicro" "$pmsim redfish |&"
+	device "d4" "redfish-supermicro" "$pmsim redfish |&"
 	node "t0" "d0" "t0"
 	node "t1" "d1" "t1"
 	node "t2" "d2" "t2"

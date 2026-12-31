@@ -84,6 +84,11 @@ AC_SNMPPOWER
 AC_GENDERS
 
 ##
+# Check for python, for test suite device simulators
+##
+AC_TEST_SIMULATORS
+
+##
 # Check for systemd
 ##
 RRA_WITH_SYSTEMD_UNITDIR
@@ -115,6 +120,7 @@ AC_CONFIG_FILES( \
   src/Makefile \
   src/liblsd/Makefile \
   src/libczmq/Makefile \
+  src/libhostlist/Makefile \
   src/libcommon/Makefile \
   src/powerman/Makefile \
   src/httppower/Makefile \

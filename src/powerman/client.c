@@ -61,7 +61,7 @@ typedef int socklen_t;                  /* socklen_t is uint32_t in Posix.1g */
 
 typedef struct {
     int com;                    /* script index */
-    hostlist_t hl;              /* target nodes */
+    struct hostlist *hl;        /* target nodes */
     int pending;                /* count of pending device actions */
     bool error;                 /* cumulative error flag for actions */
     ArgList arglist;            /* argument for query commands */
@@ -87,7 +87,7 @@ static Command *_create_command(Client * c, int com, char *arg1);
 static void _destroy_command(Command * cmd);
 static int _match_client(Client * c, void *key);
 static Client *_find_client(int client_id);
-static hostlist_t _hostlist_create_validated(Client * c, char *str);
+static struct hostlist *_hostlist_create_validated(Client * c, char *str);
 static void _client_query_nodes_reply(Client * c);
 static void _client_query_device_reply(Client * c, char *arg);
 static void _client_query_status_reply(Client * c, bool error);
@@ -124,24 +124,37 @@ static int cli_id_seq = 1;      /* range 1...INT_MAX */
 #define _internal_error_response(c) \
     _client_printf(c, CP_ERR_INTERNAL, __FILE__, __LINE__)
 
-#include "hostlist.h"
+/*
+ * Wrapped hostlist_encode() that exits on failure.  Caller must free().
+ */
+static char *_xhostlist_encode(struct hostlist *hl)
+{
+    char *str;
+
+    if (!(str = hostlist_encode(hl)))
+        err_exit(true, "hostlist_encode");
+    return str;
+}
 
 /*
- * Wrapped hostlist_ranged_string() with internal buffer allocation,
- * which caller must xfree().
+ * Wrapped hostlist_create() that exits on failure.
  */
-#define CHUNKSIZE 80
-static char *_xhostlist_ranged_string(hostlist_t hl)
+static struct hostlist *_xhostlist_create(void)
 {
-    int size = 0;
-    char *str = NULL;
+    struct hostlist *hl;
 
-    do {
-        str = (size == 0) ? xmalloc(CHUNKSIZE) : xrealloc(str, size+CHUNKSIZE);
-        size += CHUNKSIZE;
-    } while (hostlist_ranged_string(hl, size, str) == -1);
+    if (!(hl = hostlist_create()))
+        err_exit(true, "hostlist_create");
+    return hl;
+}
 
-    return str;
+/*
+ * Wrapped hostlist_append() that exits on failure.
+ */
+static void _xhostlist_append(struct hostlist *hl, const char *hosts)
+{
+    if (hostlist_append(hl, hosts) < 0)
+        err_exit(true, "hostlist_append");
 }
 
 /*
@@ -187,19 +200,17 @@ void cli_fini(void)
 }
 
 /*
- * Build a hostlist_t from a string, validating each node name against
+ * Build a hostlist from a string, validating each node name against
  * powerman configuration.  If any bogus nodes are found, issue error
  * response to client and return NULL.
  */
-static hostlist_t _hostlist_create_validated(Client * c, char *str)
+static struct hostlist *_hostlist_create_validated(Client * c, char *str)
 {
-    hostlist_t hl = NULL;
-    hostlist_t badhl = NULL;
-    hostlist_iterator_t itr = NULL;
-    char *host;
-    bool valid = true;
+    struct hostlist *hl = NULL;
+    struct hostlist *badhl = NULL;
+    const char *host;
 
-    if ((hl = hostlist_create(str)) == NULL) {
+    if ((hl = hostlist_decode(str)) == NULL) {
         /* Note: report detailed error since 'str' comes from the user */
         if (errno == ERANGE || errno == EINVAL)
             _client_printf(c, CP_ERR_HOSTLIST, "invalid range");
@@ -207,36 +218,27 @@ static hostlist_t _hostlist_create_validated(Client * c, char *str)
             _internal_error_response(c);
         return NULL;
     }
-    conf_exp_aliases(hl);
-    if ((badhl = hostlist_create(NULL)) == NULL) {
-        /* Note: other hostlist failures not user-induced so OK to be vague */
-        _internal_error_response(c);
-        return NULL;
-    }
-    if ((itr = hostlist_iterator_create(hl)) == NULL) {
+    /* Note: other hostlist failures not user-induced so OK to be vague */
+    if (conf_exp_aliases(hl) < 0 || (badhl = hostlist_create()) == NULL) {
         _internal_error_response(c);
         hostlist_destroy(hl);
         return NULL;
     }
-    while ((host = hostlist_next(itr)) != NULL) {
-        if (!conf_node_exists(host)) {
-            valid = false;
-            hostlist_push_host(badhl, host);
-        }
-        free(host); /* hostlist_next strdups returned string */
+    host = hostlist_first(hl);
+    for (; host != NULL; host = hostlist_next(hl)) {
+        if (!conf_node_exists(host))
+            _xhostlist_append(badhl, host);
     }
-    if (!valid) {
+    if (hostlist_count(badhl) > 0) {
         char *hosts;
 
-        hosts = _xhostlist_ranged_string(badhl);
+        hosts = _xhostlist_encode(badhl);
         _client_printf(c, CP_ERR_NOSUCHNODES, hosts);
-        xfree (hosts);
-        hostlist_iterator_destroy(itr);
+        free(hosts);
         hostlist_destroy(hl);
         hostlist_destroy(badhl);
         return NULL;
     }
-    hostlist_iterator_destroy(itr);
     hostlist_destroy(badhl);
     return hl;
 }
@@ -246,29 +248,21 @@ static hostlist_t _hostlist_create_validated(Client * c, char *str)
  */
 static void _client_query_nodes_reply(Client * c)
 {
-    hostlist_t nodes = conf_getnodes();
+    struct hostlist *nodes = conf_getnodes();
 
     hostlist_sort(nodes);
 
     if (c->exprange) {
-        hostlist_iterator_t itr;
-        char *node;
+        const char *node = hostlist_first(nodes);
 
-        if ((itr = hostlist_iterator_create(nodes)) == NULL) {
-            _internal_error_response(c);
-            return;
-        }
-        while ((node = hostlist_next(itr))) {
+        for (; node != NULL; node = hostlist_next(nodes))
             _client_printf(c, CP_INFO_XNODES, node);
-            free(node); /* hostlist_next strdups returned string */
-        }
-        hostlist_iterator_destroy(itr);
 
     } else {
-        char *hosts = _xhostlist_ranged_string(nodes);
+        char *hosts = _xhostlist_encode(nodes);
 
         _client_printf(c, CP_INFO_NODES, hosts);
-        xfree (hosts);
+        free(hosts);
     }
 
     _client_printf(c, CP_RSP_QRY_COMPLETE);
@@ -281,23 +275,22 @@ static void _client_query_nodes_reply(Client * c)
  */
 static char *_make_pluglist_str(Device * dev)
 {
-    hostlist_t hl = hostlist_create(NULL);
+    struct hostlist *hl = _xhostlist_create();
     PlugListIterator itr;
     Plug *plug;
     char *str = NULL;
 
-    if (hl) {
-        itr = pluglist_iterator_create(dev->plugs);
-        while ((plug = pluglist_next(itr))) {
-            assert(plug->name != NULL);
-            hostlist_push(hl, plug->node);
-        }
-        pluglist_iterator_destroy(itr);
-
-        hostlist_sort(hl);
-        str = _xhostlist_ranged_string(hl);
-        hostlist_destroy(hl);
+    itr = pluglist_iterator_create(dev->plugs);
+    while ((plug = pluglist_next(itr))) {
+        assert(plug->name != NULL);
+        if (plug->node)
+            _xhostlist_append(hl, plug->node);
     }
+    pluglist_iterator_destroy(itr);
+
+    hostlist_sort(hl);
+    str = _xhostlist_encode(hl);
+    hostlist_destroy(hl);
     return str;
 }
 
@@ -307,7 +300,7 @@ static char *_make_pluglist_str(Device * dev)
  */
 static bool _device_matches_targets(Device *dev, char *arg)
 {
-    hostlist_t targ = hostlist_create(arg);
+    struct hostlist *targ = hostlist_decode(arg);
     PlugListIterator itr;
     Plug *plug;
     bool res = false;
@@ -315,7 +308,7 @@ static bool _device_matches_targets(Device *dev, char *arg)
     if (targ != NULL) {
         itr = pluglist_iterator_create(dev->plugs);
         while ((plug = pluglist_next(itr))) {
-            if (hostlist_find(targ, plug->node) != -1) {
+            if (plug->node && hostlist_find(targ, plug->node) != -1) {
                 res = true;
                 break;
             }
@@ -413,23 +406,23 @@ static void _client_query_status_reply(Client * c, bool error)
 
     } else {
         char *on, *off, *unknown;
-        hostlist_t hl_on, hl_off, hl_unknown;
+        struct hostlist *hl_on, *hl_off, *hl_unknown;
 
-        hl_on = hostlist_create(NULL);
-        hl_off = hostlist_create(NULL);
-        hl_unknown = hostlist_create(NULL);
+        hl_on = _xhostlist_create();
+        hl_off = _xhostlist_create();
+        hl_unknown = _xhostlist_create();
 
         itr = arglist_iterator_create(c->cmd->arglist);
         while ((arg = arglist_next(itr))) {
             switch (arg->state) {
                 case ST_UNKNOWN:
-                    hostlist_push(hl_unknown, arg->node);
+                    _xhostlist_append(hl_unknown, arg->node);
                     break;
                 case ST_ON:
-                    hostlist_push(hl_on, arg->node);
+                    _xhostlist_append(hl_on, arg->node);
                     break;
                 case ST_OFF:
-                    hostlist_push(hl_off, arg->node);
+                    _xhostlist_append(hl_off, arg->node);
                     break;
             }
         }
@@ -439,9 +432,9 @@ static void _client_query_status_reply(Client * c, bool error)
         hostlist_sort(hl_on);
         hostlist_sort(hl_off);
 
-        unknown = _xhostlist_ranged_string(hl_unknown);
-        on      = _xhostlist_ranged_string(hl_on);
-        off     = _xhostlist_ranged_string(hl_off);
+        unknown = _xhostlist_encode(hl_unknown);
+        on      = _xhostlist_encode(hl_on);
+        off     = _xhostlist_encode(hl_off);
 
         hostlist_destroy(hl_unknown);
         hostlist_destroy(hl_on);
@@ -449,9 +442,9 @@ static void _client_query_status_reply(Client * c, bool error)
 
         _client_printf(c, CP_INFO_STATUS, on, off, unknown);
 
-        xfree (unknown);
-        xfree (on);
-        xfree (off);
+        free(unknown);
+        free(on);
+        free(off);
     }
 
     if (error)
@@ -467,7 +460,7 @@ static void _client_query_status_reply_nointerp(Client * c, bool error)
 {
     Arg *arg;
     ArgListIterator itr;
-    hostlist_t hl = hostlist_create(NULL);
+    struct hostlist *hl = _xhostlist_create();
     char *tmpstr;
 
     assert(c->cmd != NULL);
@@ -476,15 +469,15 @@ static void _client_query_status_reply_nointerp(Client * c, bool error)
     while ((arg = arglist_next(itr))) {
         _client_printf(c, CP_INFO_XSTATUS, arg->node, arg->val);
         if (!arg->val)
-            hostlist_push(hl, arg->node);
+            _xhostlist_append(hl, arg->node);
     }
     arglist_iterator_destroy(itr);
 
-    if (!hostlist_is_empty(hl)) {
+    if (hostlist_count(hl) > 0) {
         hostlist_sort(hl);
-        tmpstr = _xhostlist_ranged_string(hl);
+        tmpstr = _xhostlist_encode(hl);
         _client_printf(c, CP_INFO_XSTATUS, tmpstr, "unknown");
-        xfree (tmpstr);
+        free(tmpstr);
     }
     if (error)
         _client_printf(c, CP_ERR_QRY_COMPLETE);
@@ -514,8 +507,8 @@ static Command *_create_command(Client * c, int com, char *arg1)
             _destroy_command(cmd);
             cmd = NULL;
         }
-    } else
-        cmd->hl = hostlist_copy(conf_getnodes());
+    } else if (!(cmd->hl = hostlist_copy(conf_getnodes())))
+        err_exit(true, "hostlist_copy");
 
     if (cmd && !dev_check_actions(cmd->com, cmd->hl)) {
         _destroy_command(cmd);
@@ -714,11 +707,11 @@ static void log_state_change(Client *c)
         default:
             return;
     }
-    hosts = _xhostlist_ranged_string(c->cmd->hl);
+    hosts = _xhostlist_encode(c->cmd->hl);
     // N.B. systemd journal groks <level> prefix
     fprintf(stderr, "<%d>%s %s%s\n", level, action, hosts,
         (c->cmd->error == true ? " with errors" : ""));
-    xfree(hosts);
+    free(hosts);
 }
 
 /*

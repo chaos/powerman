@@ -50,6 +50,7 @@
 #include <assert.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "list.h"
 #include "hostlist.h"
@@ -118,19 +119,20 @@ static bool _timeout(struct timeval *timestamp, struct timeval *timeout,
                      struct timeval *timeleft);
 static int _get_all_script(Device * dev, int com);
 static int _get_ranged_script(Device * dev, int com);
-static int _enqueue_actions(Device * dev, int com, hostlist_t hl,
+static int _enqueue_actions(Device * dev, int com, struct hostlist *hl,
                             ActionCB complete_fun, VerbosePrintf vpf_fun,
                             DiagPrintf dpf_fun, int client_id, ArgList arglist);
 static Action *_create_action(Device * dev, int com, List plugs,
                               ActionCB complete_fun, VerbosePrintf vpf_fun,
                               DiagPrintf dpf_fun, int client_id, ArgList arglist);
-static int _enqueue_targeted_actions(Device * dev, int com, hostlist_t hl,
+static int _enqueue_targeted_actions(Device * dev, int com,
+                                     struct hostlist *hl,
                                      ActionCB complete_fun,
                                      VerbosePrintf vpf_fun,
                                      DiagPrintf dpf_fun,
                                      int client_id, ArgList arglist);
 static char *_getregex_buf(cbuf_t b, xregex_t re, xregex_match_t xm);
-static bool _command_needs_device(Device * dev, hostlist_t hl);
+static bool _command_needs_device(Device * dev, struct hostlist *hl);
 static void _enqueue_ping(Device * dev, struct timeval *timeout);
 static void _enqueue_login(Device *dev);
 static void _disconnect(Device * dev);
@@ -418,7 +420,7 @@ static bool _reconnect(Device *dev, struct timeval *timeout)
 }
 
 /* helper for dev_check_actions/dev_enqueue_actions */
-static bool _command_needs_device(Device * dev, hostlist_t hl)
+static bool _command_needs_device(Device * dev, struct hostlist *hl)
 {
     bool needed = false;
     PlugListIterator itr;
@@ -439,7 +441,7 @@ static bool _command_needs_device(Device * dev, hostlist_t hl)
  * Return true if all devices targeted by hostlist implement the
  * specified action.
  */
-bool dev_check_actions(int com, hostlist_t hl)
+bool dev_check_actions(int com, struct hostlist *hl)
 {
     Device *dev;
     ListIterator itr;
@@ -466,7 +468,8 @@ bool dev_check_actions(int com, hostlist_t hl)
  * Return an action count so the client be notified when all the
  * actions "check in".
  */
-int dev_enqueue_actions(int com, hostlist_t hl, ActionCB complete_fun,
+int dev_enqueue_actions(int com, struct hostlist *hl,
+                        ActionCB complete_fun,
                         VerbosePrintf vpf_fun, DiagPrintf dpf_fun,
                         int client_id, ArgList arglist)
 {
@@ -494,7 +497,7 @@ int dev_enqueue_actions(int com, hostlist_t hl, ActionCB complete_fun,
     return total;
 }
 
-static int _enqueue_actions(Device * dev, int com, hostlist_t hl,
+static int _enqueue_actions(Device * dev, int com, struct hostlist *hl,
                             ActionCB complete_fun, VerbosePrintf vpf_fun,
                             DiagPrintf dpf_fun, int client_id, ArgList arglist)
 {
@@ -634,7 +637,8 @@ static bool _is_query_action(int com)
 }
 
 
-static int _enqueue_targeted_actions(Device * dev, int com, hostlist_t hl,
+static int _enqueue_targeted_actions(Device * dev, int com,
+                                     struct hostlist *hl,
                                      ActionCB complete_fun,
                                      VerbosePrintf vpf_fun,
                                      DiagPrintf dpf_fun,
@@ -1217,20 +1221,14 @@ static bool _process_expect(Device *dev, Action *act, ExecCtx *e)
 }
 
 /*
- * Wrapped hostlist_ranged_string() with internal buffer allocation,
- * which caller must xfree().
+ * Wrapped hostlist_encode() that exits on failure.  Caller must free().
  */
-#define CHUNKSIZE 80
-static char *_xhostlist_ranged_string(hostlist_t hl)
+static char *_xhostlist_encode(struct hostlist *hl)
 {
-    int size = 0;
-    char *str = NULL;
+    char *str;
 
-    do {
-        str = (size == 0) ? xmalloc(CHUNKSIZE) : xrealloc(str, size+CHUNKSIZE);
-        size += CHUNKSIZE;
-    } while (hostlist_ranged_string(hl, size, str) == -1);
-
+    if (!(str = hostlist_encode(hl)))
+        err_exit(true, "hostlist_encode");
     return str;
 }
 
@@ -1291,10 +1289,10 @@ static bool _process_send(Device *dev, Action *act, ExecCtx *e)
             if (list_count(e->plugs) > 1) {
                 char *names;
                 ListIterator itr = NULL;
-                hostlist_t hl = NULL;
+                struct hostlist *hl = NULL;
                 Plug *plug;
 
-                if (!(hl = hostlist_create(NULL))) {
+                if (!(hl = hostlist_create())) {
                     err(true, "_process_send(%s): hostlist_create", dev->name);
                     goto range_cleanup;
                 }
@@ -1305,16 +1303,16 @@ static bool _process_send(Device *dev, Action *act, ExecCtx *e)
                 }
 
                 while ((plug = list_next(itr))) {
-                    if (!hostlist_push(hl, plug->name)) {
-                        err(true, "_process_send(%s): hostlist_push", dev->name);
+                    if (hostlist_append(hl, plug->name) < 0) {
+                        err(true, "_process_send(%s): hostlist_append", dev->name);
                         goto range_cleanup;
                     }
                 }
 
                 hostlist_sort(hl);
-                names = _xhostlist_ranged_string(hl);
+                names = _xhostlist_encode(hl);
                 str = _expand_send(e->cur->u.send.fmt, names);
-                xfree (names);
+                free(names);
             range_cleanup:
                 if (itr)
                     list_iterator_destroy(itr);

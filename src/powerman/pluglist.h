@@ -25,7 +25,7 @@ typedef struct pluglist_iterator *PlugListIterator;
 typedef struct pluglist *PlugList;
 
 typedef enum { EPL_SUCCESS, EPL_DUPNODE, EPL_UNKPLUG, EPL_DUPPLUG,
-               EPL_NOPLUGS, EPL_NONODES } pl_err_t;
+               EPL_NOPLUGS, EPL_NONODES, EPL_BADLIST } pl_err_t;
 
 /* Create a PlugList.  plugnames may be NULL (indicating plug creation is
  * deferred until pluglist_map() time), or a hardwired list of plug names.

@@ -29,21 +29,27 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
 #include "list.h"
 #include "xmalloc.h"
+#include "error.h"
 #include "hostlist.h"
 #include "hash.h"
 #include "arglist.h"
 
+/* Each iterator has its own copy of the hostlist, since a libhostlist
+ * list has only one cursor, and iterators may be nested.
+ */
 struct arglist_iterator {
-    hostlist_iterator_t itr;
+    struct hostlist *hl;
+    bool started;
     ArgList arglist;
 };
 
 struct arglist {
     hash_t args;
-    hostlist_t hl;
+    struct hostlist *hl;
     int refcount;               /* free when refcount == 0 */
 };
 
@@ -57,7 +63,7 @@ static void _destroy_arg(Arg * arg)
     xfree(arg);
 }
 
-static Arg *_create_arg(char *node)
+static Arg *_create_arg(const char *node)
 {
     Arg *arg = (Arg *) xmalloc(sizeof(Arg));
 
@@ -68,11 +74,10 @@ static Arg *_create_arg(char *node)
     return arg;
 }
 
-ArgList arglist_create(hostlist_t hl)
+ArgList arglist_create(struct hostlist *hl)
 {
     ArgList new = (ArgList) xmalloc(sizeof(struct arglist));
-    hostlist_iterator_t itr;
-    char *node;
+    const char *node;
     int hash_size;
 
     new->refcount = 1;
@@ -80,18 +85,16 @@ ArgList arglist_create(hostlist_t hl)
     new->args = hash_create(hash_size, (hash_key_f)hash_key_string,
             (hash_cmp_f)strcmp, (hash_del_f)_destroy_arg);
 
-    if ((itr = hostlist_iterator_create(hl)) == NULL) {
+    if (!(new->hl = hostlist_copy(hl))) {
         arglist_unlink(new);
         return NULL;
     }
-    while ((node = hostlist_next(itr)) != NULL) {
+    node = hostlist_first(new->hl);
+    for (; node != NULL; node = hostlist_next(new->hl)) {
         Arg *arg = _create_arg(node);
 
         hash_insert(new->args, arg->node, arg);
-        free(node); /* hostlist_next strdups returned string */
     }
-    hostlist_iterator_destroy(itr);
-    new->hl = hostlist_copy(hl);
 
     return new;
 }
@@ -127,27 +130,32 @@ ArgListIterator arglist_iterator_create(ArgList arglist)
     ArgListIterator itr = (ArgListIterator)xmalloc(sizeof(struct arglist_iterator));
 
     itr->arglist = arglist;
-    itr->itr = hostlist_iterator_create(arglist->hl);
+    itr->started = false;
+    if (!(itr->hl = hostlist_copy(arglist->hl)))
+        err_exit(true, "hostlist_copy");
 
     return itr;
 }
 
 void arglist_iterator_destroy(ArgListIterator itr)
 {
-    hostlist_iterator_destroy(itr->itr);
+    hostlist_destroy(itr->hl);
     xfree(itr);
 }
 
 Arg *arglist_next(ArgListIterator itr)
 {
     Arg *arg = NULL;
-    char *node;
+    const char *node;
 
-    node = hostlist_next(itr->itr);
-    if (node != NULL) {
-        arg = hash_find(itr->arglist->args, node);
-        free(node); /* hostlist_next strdups returned string */
+    if (!itr->started) {
+        node = hostlist_first(itr->hl);
+        itr->started = true;
     }
+    else
+        node = hostlist_next(itr->hl);
+    if (node != NULL)
+        arg = hash_find(itr->arglist->args, (void *)node);
 
     return arg;
 }

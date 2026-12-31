@@ -1,6 +1,7 @@
 SUBDIRS = \
 	libtap \
 	liblsd \
+	libhostlist \
 	libczmq \
 	libcommon \
 	powerman \

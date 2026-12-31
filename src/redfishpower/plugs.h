@@ -45,7 +45,10 @@ int plugs_count(plugs_t *p);
 
 struct plug_data *plugs_get_data(plugs_t *p, const char *plugname);
 
-hostlist_t *plugs_hostlist(plugs_t *p);
+/* The returned list belongs to 'p'.  Iterate over a copy if the loop
+ * calls other plugs functions, which may move the list's cursor.
+ */
+struct hostlist *plugs_hostlist(plugs_t *p);
 
 int plugs_update_path(plugs_t *p,
                       const char *plugname,

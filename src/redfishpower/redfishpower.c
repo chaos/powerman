@@ -39,7 +39,7 @@
 #include "error.h"
 #include "argv.h"
 
-static hostlist_t hosts = NULL;
+static struct hostlist *hosts = NULL;
 static plugs_t *plugs = NULL;
 /* flag to indicate if we wiped initial plugs */
 static int initial_plugs_setup = 0;
@@ -68,7 +68,7 @@ static zlistx_t *delayedcmds = NULL;
 static zlistx_t *waitcmds = NULL;
 
 static int test_mode = 0;
-static hostlist_t test_fail_power_cmd_hosts;
+static struct hostlist *test_fail_power_cmd_hosts;
 static zhashx_t *test_power_status;
 
 static zhashx_t *resolve_hosts_cache = NULL;
@@ -475,7 +475,7 @@ static void powermsg_destroy(struct powermsg *pm)
 }
 
 static struct powermsg *stat_cmd_plug(CURLM * mh,
-                                      char *plugname,
+                                      const char *plugname,
                                       int output_result)
 {
     struct powermsg *pm;
@@ -570,35 +570,30 @@ static void send_initial_parent_queries(CURLM *mh)
 
 static void stat_cmd(CURLM *mh, char **av)
 {
-    hostlist_iterator_t itr;
-    char *plugname;
-    hostlist_t *plugsptr;
-    hostlist_t lplugs = NULL;
+    const char *plugname;
+    struct hostlist *lplugs;
 
+    /* Iterate over a copy of the plug list, since plugs_name_valid()
+     * moves the cursor of the original.
+     */
     if (av[0]) {
-        if (!(lplugs = hostlist_create(av[0]))) {
+        if (!(lplugs = hostlist_decode(av[0]))) {
             printf("illegal hosts input\n");
             return;
         }
-        plugsptr = &lplugs;
     }
-    else
-        plugsptr = plugs_hostlist(plugs);
+    else if (!(lplugs = hostlist_copy(plugs_hostlist(plugs))))
+        err_exit(true, "hostlist_copy");
 
-    if (!(itr = hostlist_iterator_create(*plugsptr)))
-        err_exit(true, "hostlist_iterator_create");
-
-    while ((plugname = hostlist_next(itr))) {
+    plugname = hostlist_first(lplugs);
+    for (; plugname; plugname = hostlist_next(lplugs)) {
         struct powermsg *pm;
         if (!plugs_name_valid(plugs, plugname)) {
             printf("unknown plug specified: %s\n", plugname);
-            free(plugname);
             continue;
         }
-        if (!(pm = stat_cmd_plug(mh, plugname, OUTPUT_RESULT))) {
-            free(plugname);
+        if (!(pm = stat_cmd_plug(mh, plugname, OUTPUT_RESULT)))
             continue;
-        }
         if (pm->parent) {
             if (!(pm->handle = zlistx_add_end(waitcmds, pm)))
                 err_exit(true, "zlistx_add_end");
@@ -608,13 +603,11 @@ static void stat_cmd(CURLM *mh, char **av)
             if (!(pm->handle = zlistx_add_end(activecmds, pm)))
                 err_exit(true, "zlistx_add_end");
         }
-        free(plugname);
     }
 
     if (zlistx_size(waitcmds) > 0)
         send_initial_parent_queries(mh);
 
-    hostlist_iterator_destroy(itr);
     hostlist_destroy(lplugs);
 }
 
@@ -834,7 +827,7 @@ static void stat_cleanup(struct powermsg *pm)
 }
 
 struct powermsg *power_cmd_plug(CURLM * mh,
-                                char *plugname,
+                                const char *plugname,
                                 const char *cmd)
 {
     struct powermsg *pm;
@@ -967,35 +960,30 @@ static void power_cmd(CURLM *mh,
                       char **av,
                       const char *cmd)
 {
-    hostlist_iterator_t itr;
-    char *plugname;
-    hostlist_t *plugsptr;
-    hostlist_t lplugs = NULL;
+    const char *plugname;
+    struct hostlist *lplugs;
 
+    /* Iterate over a copy of the plug list, since plugs_name_valid()
+     * moves the cursor of the original.
+     */
     if (av[0]) {
-        if (!(lplugs = hostlist_create(av[0]))) {
+        if (!(lplugs = hostlist_decode(av[0]))) {
             printf("illegal hosts input\n");
             return;
         }
-        plugsptr = &lplugs;
     }
-    else
-        plugsptr = plugs_hostlist(plugs);
+    else if (!(lplugs = hostlist_copy(plugs_hostlist(plugs))))
+        err_exit(true, "hostlist_copy");
 
-    if (!(itr = hostlist_iterator_create(*plugsptr)))
-        err_exit(true, "hostlist_iterator_create");
-
-    while ((plugname = hostlist_next(itr))) {
+    plugname = hostlist_first(lplugs);
+    for (; plugname; plugname = hostlist_next(lplugs)) {
         struct powermsg *pm;
         if (!plugs_name_valid(plugs, plugname)) {
             printf("unknown plug specified: %s\n", plugname);
-            free(plugname);
             continue;
         }
-        if (!(pm = power_cmd_plug(mh, plugname, cmd))) {
-            free(plugname);
+        if (!(pm = power_cmd_plug(mh, plugname, cmd)))
             continue;
-        }
         if (pm->parent) {
             if (!(pm->handle = zlistx_add_end(waitcmds, pm)))
                 err_exit(true, "zlistx_add_end");
@@ -1005,7 +993,6 @@ static void power_cmd(CURLM *mh,
             if (!(pm->handle = zlistx_add_end(activecmds, pm)))
                 err_exit(true, "zlistx_add_end");
         }
-        free(plugname);
     }
 
     /* if there are queries waiting for a parent check first, handle
@@ -1016,7 +1003,6 @@ static void power_cmd(CURLM *mh,
         send_initial_parent_queries(mh);
     }
 
-    hostlist_iterator_destroy(itr);
     hostlist_destroy(lplugs);
 }
 
@@ -1282,21 +1268,15 @@ static void setpowerpath(char **av, char **path, char **postdata)
 
 static void remove_initial_plugs(void)
 {
-    hostlist_iterator_t itr;
-    char *hostname;
+    const char *hostname;
 
     if (!initial_plugs_setup)
         return;
 
-    if (!(itr = hostlist_iterator_create(hosts)))
-        err_exit(true, "hostlist_iterator_create");
-
-    while ((hostname = hostlist_next(itr))) {
+    hostname = hostlist_first(hosts);
+    for (; hostname; hostname = hostlist_next(hosts))
         plugs_remove(plugs, hostname);
-        free(hostname);
-    }
 
-    hostlist_iterator_destroy(itr);
     initial_plugs_setup = 0;
     return;
 }
@@ -1305,7 +1285,7 @@ static int setup_plug(const char *plugname,
                       const char *hostindexstr,
                       const char *parent)
 {
-    char *host;
+    const char *host;
     char *endptr;
     int hostindex;
 
@@ -1329,17 +1309,16 @@ static int setup_plug(const char *plugname,
     if (test_mode)
         zhashx_insert(test_power_status, plugname, STATUS_OFF);
 
-    free(host);
     return 0;
 }
 
 static void setplugs(char **av)
 {
-    hostlist_t lplugs = NULL;
-    hostlist_t hostindices = NULL;
+    struct hostlist *lplugs = NULL;
+    struct hostlist *hostindices = NULL;
     int plugcount, hostindexcount;
-    char *plug;
-    char *hostindexstr;
+    const char *plug;
+    const char *hostindexstr;
     int i;
 
     if (!av[0] || !av[1]) {
@@ -1347,11 +1326,11 @@ static void setplugs(char **av)
         return;
     }
 
-    if (!(lplugs = hostlist_create(av[0]))) {
+    if (!(lplugs = hostlist_decode(av[0]))) {
         printf("setplugs: illegal plugnames input\n");
         goto cleanup;
     }
-    if (!(hostindices = hostlist_create(av[1]))) {
+    if (!(hostindices = hostlist_decode(av[1]))) {
         printf("setplugs: illegal hostindices input\n");
         goto cleanup;
     }
@@ -1372,14 +1351,9 @@ static void setplugs(char **av)
             for (i = 0; i < plugcount; i++) {
                 if (!(plug = hostlist_nth(lplugs, i)))
                     err_exit(false, "setplugs: hostlist_nth plugs");
-                if (setup_plug(plug, hostindexstr, av[2]) < 0) {
-                    free(plug);
-                    free(hostindexstr);
+                if (setup_plug(plug, hostindexstr, av[2]) < 0)
                     goto cleanup;
-                }
-                free(plug);
             }
-            free(hostindexstr);
         }
         else {
             printf("setplugs: plugs count not equal to host index count\n");
@@ -1392,13 +1366,8 @@ static void setplugs(char **av)
                 err_exit(false, "setplugs: hostlist_nth plugs");
             if (!(hostindexstr = hostlist_nth(hostindices, i)))
                 err_exit(false, "setplugs: hostlist_nth indices");
-            if (setup_plug(plug, hostindexstr, av[2]) < 0) {
-                free(plug);
-                free(hostindexstr);
+            if (setup_plug(plug, hostindexstr, av[2]) < 0)
                 goto cleanup;
-            }
-            free(plug);
-            free(hostindexstr);
         }
     }
 
@@ -1409,9 +1378,8 @@ cleanup:
 
 static void setpath(char **av)
 {
-    hostlist_t lplugs = NULL;
-    hostlist_iterator_t itr = NULL;
-    char *plugname;
+    struct hostlist *lplugs;
+    const char *plugname;
 
     if (!av[0] || !av[1] || !av[2]) {
         printf("Usage: setpath <plugnames> <cmd> <path> [<postdata>]\n");
@@ -1425,23 +1393,19 @@ static void setpath(char **av)
         return;
     }
 
-    if (!(lplugs = hostlist_create(av[0]))) {
+    if (!(lplugs = hostlist_decode(av[0]))) {
         printf("setpath: illegal hosts input\n");
         return;
     }
-    itr = hostlist_iterator_create(lplugs);
-    while ((plugname = hostlist_next(itr))) {
+    plugname = hostlist_first(lplugs);
+    for (; plugname; plugname = hostlist_next(lplugs)) {
         if (!plugs_name_valid(plugs, plugname)) {
             printf("setpath: unknown plug specified: %s\n", plugname);
-            free(plugname);
-            goto cleanup;
+            break;
         }
         if (plugs_update_path(plugs, plugname, av[1], av[2], av[3]) < 0)
             err_exit(false, "setpath: plugs_update_path failed");
-        free(plugname);
     }
-cleanup:
-    hostlist_iterator_destroy(itr);
     hostlist_destroy(lplugs);
 }
 
@@ -1796,7 +1760,7 @@ static void init_redfishpower(char *argv[])
 {
     err_init(basename(argv[0]));
 
-    if (!(hosts = hostlist_create(NULL)))
+    if (!(hosts = hostlist_create()))
         err_exit(true, "hostlist_create error");
 
     if (!(activecmds = zlistx_new()))
@@ -1811,7 +1775,7 @@ static void init_redfishpower(char *argv[])
         err_exit(true, "zlistx_new");
     zlistx_set_destructor(waitcmds, cleanup_powermsg);
 
-    if (!(test_fail_power_cmd_hosts = hostlist_create(NULL)))
+    if (!(test_fail_power_cmd_hosts = hostlist_create()))
         err_exit(true, "hostlist_create error");
 
     if (!(test_power_status = zhashx_new ()))
@@ -1850,20 +1814,13 @@ static void cleanup_redfishpower(void)
 
 static void setup_hosts(void)
 {
-    hostlist_iterator_t itr;
-    char *hostname;
-
-    if (!(itr = hostlist_iterator_create(hosts)))
-        err_exit(true, "hostlist_iterator_create");
+    const char *hostname;
 
     /* initially all hosts on the command line are made the plugnames
      */
-    while ((hostname = hostlist_next(itr))) {
+    hostname = hostlist_first(hosts);
+    for (; hostname; hostname = hostlist_next(hosts))
         plugs_add(plugs, hostname, hostname, NULL);
-        free(hostname);
-    }
-
-    hostlist_iterator_destroy(itr);
 
     initial_plugs_setup = 1;
 }
@@ -1897,8 +1854,8 @@ int main(int argc, char *argv[])
     while ((c = getopt_long(argc, argv, OPTIONS, longopts, NULL)) != EOF) {
         switch (c) {
             case 'h': /* --hostname */
-                if (!hostlist_push(hosts, optarg))
-                    err_exit(true, "hostlist_push error on %s", optarg);
+                if (hostlist_append(hosts, optarg) < 0)
+                    err_exit(true, "hostlist_append error on %s", optarg);
                 break;
             case 'H': /* --header */
                 header = xstrdup(optarg);
@@ -1938,8 +1895,8 @@ int main(int argc, char *argv[])
                 test_mode = 1;
                 break;
             case 'E': /* --test-fail-power-cmd-hosts */
-                if (!hostlist_push(test_fail_power_cmd_hosts, optarg))
-                    err_exit(true, "hostlist_push error on %s", optarg);
+                if (hostlist_append(test_fail_power_cmd_hosts, optarg) < 0)
+                    err_exit(true, "hostlist_append error on %s", optarg);
                 break;
             case 'v': /* --verbose */
                 verbose++;
@@ -1966,17 +1923,14 @@ int main(int argc, char *argv[])
     }
     else {
         /* All hosts initially are off for testing */
-        hostlist_t *lplugs = plugs_hostlist(plugs);
-        hostlist_iterator_t itr;
-        char *plugname;
-        if (!(itr = hostlist_iterator_create(*lplugs)))
-            err_exit(true, "hostlist_iterator_create");
-        while ((plugname = hostlist_next(itr))) {
+        struct hostlist *lplugs = plugs_hostlist(plugs);
+        const char *plugname;
+
+        plugname = hostlist_first(lplugs);
+        for (; plugname; plugname = hostlist_next(lplugs)) {
             if (zhashx_insert(test_power_status, plugname, STATUS_OFF) < 0)
                 err_exit(false, "zhashx_insert failure");
-            free(plugname);
         }
-        hostlist_iterator_destroy(itr);
 
         /* under test mode we can make the polling interval a lot smaller
          * lets put it to a millisecond.

@@ -4,9 +4,13 @@ test_description='Check Baytech RPC-3 NC device script'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-baytech=$SHARNESS_BUILD_DIRECTORY/t/simulators/baytech
 rpc3dev=$SHARNESS_TEST_SRCDIR/../etc/devices/baytech-rpc3-nc.dev
 
 # Use port = 11000 + test number
@@ -23,8 +27,8 @@ test_expect_success 'create powerman.conf with two rpc3 devices (16 plugs)' '
 	cat >powerman.conf <<-EOT
 	listen "$testaddr"
 	include "$rpc3dev"
-	device "b0" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b1" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
+	device "b0" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b1" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
 	node "t[0-7]" "b0"
 	node "t[8-15]" "b1"
 	EOT
@@ -107,22 +111,22 @@ test_expect_success 'create powerman.conf with 16 rpc3 devices (128 plugs)' '
 	cat >powerman2.conf <<-EOT
 	listen "$testaddr"
 	include "$rpc3dev"
-	device "b0" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b1" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b2" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b3" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b4" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b5" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b6" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b7" "baytech-rpc3-nc" "$baytech -p rpc3-nc |&"
-	device "b8" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
-	device "b9" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
-	device "b10" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
-	device "b11" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
-	device "b12" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
-	device "b13" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
-	device "b14" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
-	device "b15" "baytech-rpc3-nc" "$baytech -p rpc3-de |&"
+	device "b0" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b1" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b2" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b3" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b4" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b5" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b6" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b7" "baytech-rpc3-nc" "$pmsim baytech-rpc3-nc |&"
+	device "b8" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
+	device "b9" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
+	device "b10" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
+	device "b11" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
+	device "b12" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
+	device "b13" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
+	device "b14" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
+	device "b15" "baytech-rpc3-nc" "$pmsim baytech-rpc3-de |&"
 	node "t[0-7]" "b0"
 	node "t[8-15]" "b1"
 	node "t[16-23]" "b2"
