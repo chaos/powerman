@@ -49,6 +49,39 @@ jobs:
     - name: make distcheck
       run: DISTCHECK_CONFIGURE_FLAGS=--with-redfishpower make distcheck
 
+  # Build the Debian package with LTO enabled, as Debian does.  With
+  # LTO, newer libcurl checks curl_easy_setopt() argument types, and
+  # -Werror makes a mismatch fail the build (Debian bug #1107411).
+  deb:
+    name: debian trixie deb build
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    env:
+      DEB_BUILD_MAINT_OPTIONS: optimize=+lto
+    steps:
+    # checkout needs git in the container to make a real clone, which
+    # configure needs to derive the version.
+    - name: Install git
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends git ca-certificates
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Install dependencies
+      run: scripts/install-deps-deb.sh -y
+    - name: configure git
+      run: |
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        git config --global user.name "CI"
+        git config --global user.email "ci@example.com"
+    - name: autogen
+      run: ./autogen.sh
+    - name: configure
+      run: ./configure
+    - name: make deb
+      run: make deb
+
   spelling:
     runs-on: ubuntu-latest
     steps:
