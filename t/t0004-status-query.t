@@ -45,7 +45,7 @@ test_expect_success 'powerman -q t1 works' '
 test_expect_success 'powerman -q t1 t2 works' '
 	$powerman -h $testaddr -q t1 t2 >query2a.out &&
 	makeoutput "" "t[1-2]" "" >query2a.exp &&
-	test_cmp query2.exp query2.out
+	test_cmp query2a.exp query2a.out
 '
 test_expect_success 'powerman -q t[3-5] works' '
 	$powerman -h $testaddr -q t[3-5] >query3.out &&
