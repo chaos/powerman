@@ -1,0 +1,93 @@
+#
+# APC Switched Rack PDU with Network Management Card firmware AOS v6,
+# which accepts commands like "olOn 1" at a single "apc>" prompt rather
+# than navigating numbered menus as the older telnet scripts do.
+#
+# - Firmware: AOS v6.x (originally used with an AP8941, AOS v6.7.2)
+#
+# Based on a script contributed by J-Lovin in chaos/powerman#36.  This
+# version has only been tested against the pmsim simulator, which was
+# written from the Switched Rack PDU AP89XX User Guide (990-5569M-001).
+#
+# The CLI accepts outlet lists like "1,3-5", but powermand would send
+# "[1,3-5]", so there are no _ranged scripts.
+#
+# This script is for a 24 outlet PDU such as the AP8941.  For other
+# outlet counts, copy it and change the plug list and specification name.
+#
+# Outlets may be named with olName.  Status replies include the name,
+# e.g. "3: Server3: On", and are matched by outlet number.
+#
+specification "apc-aos6-24" {
+	timeout 	10
+
+	plug name { "1" "2" "3" "4" "5" "6" "7" "8" "9" "10" "11" "12" "13" "14" "15" "16" "17" "18" "19" "20" "21" "22" "23" "24" }
+
+	script login {
+		expect "User Name : "
+		send "apc\r\n"
+		expect "Password  : "
+		send "apc\r\n"
+		expect "apc>"
+	}
+	script logout {
+		send "quit\r\n"
+	}
+	script status_all {
+		send "olStatus all\r\n"
+		expect "E000: Success\r\n"
+		foreachplug {
+			expect "([0-9]+):[^\r\n]*: (On|Off)[^\r\n]*\r\n"
+			setplugstate $1 $2 on="On" off="Off"
+		}
+		expect "apc>"
+	}
+	script status {
+		send "olStatus %s\r\n"
+		expect "E000: Success\r\n"
+		expect "([0-9]+):[^\r\n]*: (On|Off)[^\r\n]*\r\n"
+		setplugstate $1 $2 on="On" off="Off"
+		expect "apc>"
+	}
+	script on {
+		send "olOn %s\r\n"
+		expect "E000: Success\r\n"
+		expect "apc>"
+	}
+	script on_all {
+		send "olOn all\r\n"
+		expect "E000: Success\r\n"
+		expect "apc>"
+	}
+	script off {
+		send "olOff %s\r\n"
+		expect "E000: Success\r\n"
+		expect "apc>"
+	}
+	script off_all {
+		send "olOff all\r\n"
+		expect "E000: Success\r\n"
+		expect "apc>"
+	}
+	# Cycle is an explicit off, delay, and on, as in the other APC
+	# scripts, so that the outlet is on afterwards and the off time is
+	# under the script's control.
+	script cycle {
+		send "olOff %s\r\n"
+		expect "E000: Success\r\n"
+		expect "apc>"
+		delay 4
+		send "olOn %s\r\n"
+		expect "E000: Success\r\n"
+		expect "apc>"
+	}
+	script cycle_all {
+		send "olOff all\r\n"
+		expect "E000: Success\r\n"
+		expect "apc>"
+		delay 4
+		send "olOn all\r\n"
+		expect "E000: Success\r\n"
+		expect "apc>"
+	}
+}

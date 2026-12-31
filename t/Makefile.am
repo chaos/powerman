@@ -49,7 +49,8 @@ TESTSCRIPTS = \
 	t0038-cray-ex-rabbit.t \
 	t0039-llnl-el-capitan-cluster.t \
 	t0040-device-parse.t \
-	t0041-ifon-ifoff.t
+	t0041-ifon-ifoff.t \
+	t0042-apc-aos6.t
 
 # make check runs these TAP tests directly (both scripts and programs)
 TESTS = \

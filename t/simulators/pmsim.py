@@ -734,6 +734,108 @@ class BaytechRPC3(Device):
             self.unknown(arg)
 
 
+@model("apc-aos6")
+class ApcAos6(Device):
+    """APC Switched Rack PDU, Network Management Card firmware AOS v6.
+
+    This was written from the Switched Rack PDU AP89XX User Guide
+    (990-5569M-001), not from the real device.  After logging in as apc/apc, commands such as "olOn 3" are
+    given at the "apc>" prompt.  Outlets may be given as "all", or as a
+    number, range, or list like "1,3-5".  The --outlet-name option gives
+    every outlet a name, as with olName, which shows up in olStatus.
+    """
+
+    NUM_PLUGS = 24
+    BANNER = (
+        "\r\n\r\nAmerican Power Conversion               "
+        "Network Management Card AOS      v6.7.2\r\n"
+        "(c)Copyright 2019 All Rights Reserved    "
+        "RPDU 2g v6.7.2\r\n\r\n"
+    )
+
+    def __init__(self, args, infile, outfile):
+        super().__init__(args, infile, outfile)
+        self.plug = [False] * self.NUM_PLUGS
+        self.state = "user"
+
+    @classmethod
+    def add_arguments(cls, parser):
+        parser.add_argument(
+            "--outlet-name",
+            metavar="NAME",
+            help='name every outlet NAME rather than "Outlet N"',
+        )
+
+    def banner(self):
+        return self.BANNER
+
+    def prompt(self):
+        if self.state == "user":
+            return "User Name : "
+        if self.state == "password":
+            return "Password  : "
+        return "apc>"
+
+    def unknown(self, line):
+        if self.state == "user":
+            self.state = "password"
+        elif self.state == "password":
+            self.state = "user"
+            self.write("\r\n")
+        else:
+            self.write("E101: Command Not Found\r\n")
+
+    def outlets(self, arg):
+        """Convert an outlet argument to a list of indices, or None."""
+        if arg == "all":
+            return list(range(self.NUM_PLUGS))
+        try:
+            plugs = [n - 1 for n in expand_range(arg)]
+        except ValueError:
+            plugs = []
+        if not plugs or any(n < 0 or n >= self.NUM_PLUGS for n in plugs):
+            self.write("E102: Parameter Error\r\n")
+            return None
+        return plugs
+
+    def name(self, n):
+        return self.args.outlet_name or "Outlet %d" % (n + 1)
+
+    @command(r"apc", state="user")
+    def user(self):
+        self.state = "password"
+
+    @command(r"apc", state="password")
+    def password(self):
+        self.state = "cli"
+
+    @command(r"", state="cli")
+    def empty(self):
+        pass
+
+    @command(r"quit", state="cli")
+    def quit(self):
+        self.write("Bye.\r\n")
+        self.running = False
+
+    @command(r"olStatus (\S+)", state="cli")
+    def status(self, arg):
+        plugs = self.outlets(arg)
+        if plugs is not None:
+            self.write("E000: Success\r\n")
+            for n in plugs:
+                state = "On" if self.plug[n] else "Off"
+                self.write("%d: %s: %s\r\n" % (n + 1, self.name(n), state))
+
+    @command(r"ol(On|Off) (\S+)", state="cli")
+    def onoff(self, cmd, arg):
+        plugs = self.outlets(arg)
+        if plugs is not None:
+            for n in plugs:
+                self.plug[n] = cmd == "On"
+            self.write("E000: Success\r\n")
+
+
 @model("dli")
 class DLI(Device):
     """Digital Loggers LPC, as driven through httppower.
