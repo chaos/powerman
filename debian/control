@@ -9,7 +9,8 @@ Build-Depends:
   flex,
   libsnmp-dev,
   libcurl4-gnutls-dev,
-  libgenders-dev
+  libgenders-dev,
+  python3:any <!nocheck>
 
 Homepage: https://github.com/chaos/powerman
 Package: powerman

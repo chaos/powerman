@@ -4,9 +4,14 @@ test_description='Check FreeIPMI ipmipower device'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-ipmipower=$SHARNESS_BUILD_DIRECTORY/t/simulators/ipmipower
+ipmipower="$pmsim ipmipower"
 ipmipowerdev=$SHARNESS_TEST_SRCDIR/../etc/devices/ipmipower.dev
 
 # Use port = 11000 + test number

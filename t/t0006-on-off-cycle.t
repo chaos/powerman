@@ -4,9 +4,14 @@ test_description='Test Powerman power control options'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-vpcd=$SHARNESS_BUILD_DIRECTORY/t/simulators/vpcd
+vpcd="$pmsim virtual"
 vpcdev=$SHARNESS_TEST_SRCDIR/etc/vpc.dev
 
 # Use port = 11000 + test number

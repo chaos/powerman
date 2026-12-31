@@ -1,0 +1,17 @@
+# Same as black.
+line-length = 88
+indent-width = 4
+
+# The simulators must run on python 3.6, but ruff's oldest target is 3.7.
+# vermin checks 3.6 compatibility (see .pre-commit-config.yaml).
+target-version = "py37"
+
+[lint]
+# Pyflakes (F) and error checks only.  The formatter handles style.
+select = ["E4", "E7", "E9", "F"]
+ignore = []
+fixable = ["ALL"]
+unfixable = []
+
+# Allow unused variables when underscore-prefixed.
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"

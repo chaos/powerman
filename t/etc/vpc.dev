@@ -1,5 +1,6 @@
 #
-# $Id$
+# Device script for the "virtual" model of the test suite simulator,
+# t/simulators/pmsim.py.  Used only by the test suite.
 #
 specification "vpc" {
 	timeout 	5.0
