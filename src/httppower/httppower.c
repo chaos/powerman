@@ -90,7 +90,7 @@ void post(CURL *h, char **av)
         curl_easy_setopt(h, CURLOPT_POST, 1L);
         curl_easy_setopt(h, CURLOPT_URL, url_ptr);
         curl_easy_setopt(h, CURLOPT_POSTFIELDS, postdata);
-        curl_easy_setopt(h, CURLOPT_POSTFIELDSIZE, strlen (postdata));
+        curl_easy_setopt(h, CURLOPT_POSTFIELDSIZE, (long)strlen (postdata));
         if (curl_easy_perform(h) != 0)
             printf("Error: %s\n", errbuf);
         curl_easy_setopt(h, CURLOPT_URL, "");
@@ -142,7 +142,7 @@ void put(CURL *h, char **av)
         pcd.data = putdata;
         pcd.offset = 0;
         curl_easy_setopt(h, CURLOPT_READDATA, &pcd);
-        curl_easy_setopt(h, CURLOPT_INFILESIZE, strlen (putdata));
+        curl_easy_setopt(h, CURLOPT_INFILESIZE, (long)strlen (putdata));
         if (curl_easy_perform(h) != 0)
             printf("Error: %s\n", errbuf);
         curl_easy_setopt(h, CURLOPT_URL, "");

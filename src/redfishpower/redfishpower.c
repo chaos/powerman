@@ -322,7 +322,8 @@ static void powermsg_init_curl(struct powermsg *pm)
     if (pm->postdata) {
         Curl_easy_setopt((pm->eh, CURLOPT_POST, 1L));
         Curl_easy_setopt((pm->eh, CURLOPT_POSTFIELDS, pm->postdata));
-        Curl_easy_setopt((pm->eh, CURLOPT_POSTFIELDSIZE, strlen(pm->postdata)));
+        Curl_easy_setopt((pm->eh, CURLOPT_POSTFIELDSIZE,
+                          (long)strlen(pm->postdata)));
     }
     else
         Curl_easy_setopt((pm->eh, CURLOPT_HTTPGET, 1L));
