@@ -8,6 +8,13 @@ powermand \- power control and monitoring daemon
 .SH DESCRIPTION
 .B powermand
 provides power management in a data center or compute cluster environment.
+.LP
+.B powermand
+can also be used to fence nodes in a Pacemaker high availability cluster,
+through the
+.B fence_powerman
+agent from the ClusterLabs fence-agents project
+(\fBhttps://github.com/ClusterLabs/fence-agents\fR).
 .SH OPTIONS
 .TP
 .I "-c, --conf filename"
@@ -49,8 +56,9 @@ This software is open source and distributed under the terms of the GNU GPL.
 .BR powermand (8),
 .BR httppower (8),
 .BR plmpower (8),
-.BR vpcd (8),
+.BR redfishpower (8),
 .BR powerman.conf (5),
-.BR powerman.dev (5).
+.BR powerman.dev (5),
+.BR fence_powerman (8).
 .PP
 \fBhttp://github.com/chaos/powerman\fR

@@ -133,8 +133,9 @@ This software is open source and distributed under the terms of the GNU GPL.
 .BR powermand (8),
 .BR httppower (8),
 .BR plmpower (8),
-.BR vpcd (8),
+.BR redfishpower (8),
 .BR powerman.conf (5),
-.BR powerman.dev (5).
+.BR powerman.dev (5),
+.BR fence_powerman (8).
 .PP
 \fBhttp://github.com/chaos/powerman\fR
