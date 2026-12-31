@@ -213,6 +213,88 @@ test_expect_success 'issue#219: stop powerman daemon' '
 	wait
 '
 
+# chaos/powerman#165
+# send strings were used as printf formats, so any % sequence other
+# than a single %s read arguments that were not there.  Now %s is
+# replaced by the target, %% by %, and anything else is sent as is.
+# d0 has % sequences in its status script.  d1 has %s in its login
+# script, where there is no target.
+test_expect_success 'issue#165: create devices with % sequences in send' '
+	cat >issue165.dev <<-EOT
+	specification "vpc165" {
+		timeout 5.0
+		plug name { "0" "1" }
+		script login {
+			send "login\n"
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+		script status {
+			send "stat %s %d%n%x%%%s\n"
+			expect "plug ([0-9]+): (ON|OFF|ERROR)\n"
+			setplugstate \$1 \$2 on="ON" off="OFF"
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+		script status_all {
+			send "stat *\n"
+			foreachplug {
+				expect "plug ([0-9]+): (ON|OFF|ERROR)\n"
+				setplugstate \$1 \$2 on="ON" off="OFF"
+			}
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+	}
+	specification "vpc165login" {
+		timeout 5.0
+		plug name { "0" "1" }
+		script login {
+			send "login%s\n"
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+		script status_all {
+			send "stat *\n"
+			foreachplug {
+				expect "plug ([0-9]+): (ON|OFF|ERROR)\n"
+				setplugstate \$1 \$2 on="ON" off="OFF"
+			}
+			expect "[0-9]* OK\n"
+			expect "[0-9]* vpc> "
+		}
+	}
+	EOT
+	cat >powerman_issue165.conf <<-EOT
+	listen "$testaddr"
+	include "issue165.dev"
+	device "d0" "vpc165" "$vpcd |&"
+	device "d1" "vpc165login" "$vpcd |&"
+	node "t[0-1]" "d0" "[0-1]"
+	node "t[2-3]" "d1" "[0-1]"
+	EOT
+'
+test_expect_success 'issue#165: start powerman daemon' '
+	$powermand -Y -c powerman_issue165.conf &
+	echo $! >powermand_issue165.pid &&
+	$powerman --retry-connect=100 --server-host=$testaddr -d
+'
+test_expect_success 'issue#165: %s, %% and other % sequences are sent correctly' '
+	$powerman --server-host=$testaddr -T -q t1 >issue165.out &&
+	grep -F "send(d0): " issue165.out >issue165.send &&
+	grep -F "stat 1 %d%n%x%1" issue165.send &&
+	grep "^off: *t1$" issue165.out
+'
+test_expect_success 'issue#165: %s with no target is replaced by nothing' '
+	$powerman --server-host=$testaddr -q t[2-3] >issue165_login.out &&
+	makeoutput "" "t[2-3]" "" >issue165_login.exp &&
+	test_cmp issue165_login.exp issue165_login.out
+'
+test_expect_success 'issue#165: stop powerman daemon' '
+	kill -15 $(cat powermand_issue165.pid) &&
+	wait
+'
+
 test_done
 
 # vi: set ft=sh
