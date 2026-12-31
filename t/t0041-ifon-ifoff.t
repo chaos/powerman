@@ -120,6 +120,15 @@ test_expect_success 'off fails without running ifon block if state is unknown' '
 	grep -F "send(d0): '"'"'stat 1" off3.out &&
 	test_must_fail grep -F "send(d0): '"'"'off 1" off3.out
 '
+test_expect_success 'unknown state is reported as such' '
+	grep "d0: plug state is unknown" off3.out
+'
+test_expect_success 'on with one unknown plug still turns on the other' '
+	test_must_fail $powerman --server-host=$testaddr -1 t[0-1] &&
+	$powerman --server-host=$testaddr -q >query3.out &&
+	makeoutput "t0" "" "t1" >query3.exp &&
+	test_cmp query3.exp query3.out
+'
 test_expect_success 'stop powerman daemon' '
 	kill -15 $(cat powermand.pid) &&
 	wait

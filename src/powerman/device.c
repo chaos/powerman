@@ -799,6 +799,10 @@ static void _act_completion(Action *act, Device *dev)
         act->complete_fun(act->client_id, act->errnum,
                 "%s: action aborted due to previous action timeout", dev->name);
         break;
+    case ACT_ESTATEUNKNOWN:
+        act->complete_fun(act->client_id, act->errnum,
+                "%s: plug state is unknown, action not completed", dev->name);
+        break;
     case ACT_ESUCCESS:
         act->complete_fun(act->client_id, act->errnum, NULL);
         break;
@@ -903,6 +907,12 @@ static void _process_action(Device * dev, struct timeval *timeout)
             if (act->complete_fun)
                 _act_completion(act, dev);
             _destroy_action(list_dequeue(dev->acts));
+
+            /* The device responded as expected, so it is still in sync.
+             * Carry on with the next action.
+             */
+            if (res == ACT_ESTATEUNKNOWN)
+                continue;
 
             /* if one action failed, abort the rest in the device queue
              * in preparation for reconnect.
@@ -1043,9 +1053,8 @@ static bool _process_ifonoff(Device *dev, Action *act, ExecCtx *e)
             condition = true;
         else if (e->cur->type == STMT_IFOFF && state == ST_OFF)
             condition = true;
-        else if (state == ST_UNKNOWN) {
-            act->errnum = ACT_EEXPFAIL; /* FIXME */
-        }
+        else if (state == ST_UNKNOWN)
+            act->errnum = ACT_ESTATEUNKNOWN;
 
         /* condition met? start a new execution context for this block */
         if (condition) {

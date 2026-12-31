@@ -17,7 +17,6 @@ char *xmalloc(int size);
 char *xrealloc(char *item, int newsize);
 void xfree(void *ptr);
 char *xstrdup(const char *str);
-int xmemory(void);
 
 /* Allocate a formatted string, like asprintf(3).  Exit on failure.
  * Caller must free the result with xfree().
