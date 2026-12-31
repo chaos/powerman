@@ -80,18 +80,28 @@ ArgList arglist_create(hostlist_t hl)
     new->args = hash_create(hash_size, (hash_key_f)hash_key_string,
             (hash_cmp_f)strcmp, (hash_del_f)_destroy_arg);
 
+    if ((new->hl = hostlist_create(NULL)) == NULL) {
+        hash_destroy(new->args);
+        xfree(new);
+        return NULL;
+    }
     if ((itr = hostlist_iterator_create(hl)) == NULL) {
         arglist_unlink(new);
         return NULL;
     }
     while ((node = hostlist_next(itr)) != NULL) {
-        Arg *arg = _create_arg(node);
+        /* A target may be named more than once, e.g. as a host and
+         * as part of an alias.  Keep only the first.
+         */
+        if (!hash_find(new->args, node)) {
+            Arg *arg = _create_arg(node);
 
-        hash_insert(new->args, arg->node, arg);
+            hash_insert(new->args, arg->node, arg);
+            hostlist_push_host(new->hl, node);
+        }
         free(node); /* hostlist_next strdups returned string */
     }
     hostlist_iterator_destroy(itr);
-    new->hl = hostlist_copy(hl);
 
     return new;
 }

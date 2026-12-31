@@ -295,6 +295,41 @@ test_expect_success 'issue#165: stop powerman daemon' '
 	wait
 '
 
+# chaos/powerman#205
+# Two aliases for the same blade, as when each compute node name maps
+# to the blade it lives on.  Naming both should act on the blade once
+# and report it once.
+test_expect_success 'issue#205: create config with aliases for one blade' '
+	cat >powerman_issue205.conf <<-EOT
+	listen "$testaddr"
+	include "$vpcdev"
+	device "d0" "vpc" "$vpcd |&"
+	node "blade[0-1]" "d0" "[0-1]"
+	alias "tblade0" "blade0"
+	alias "tblade1" "blade0"
+	alias "tblade2" "blade1"
+	alias "tblade3" "blade1"
+	EOT
+'
+test_expect_success 'issue#205: start powerman daemon' '
+	$powermand -Y -c powerman_issue205.conf &
+	echo $! >powermand_issue205.pid &&
+	$powerman --retry-connect=100 --server-host=$testaddr -d
+'
+test_expect_success 'issue#205: on tblade[0-3] sends one command per blade' '
+	$powerman --server-host=$testaddr -T -1 tblade[0-3] >issue205_on.out &&
+	grep -F "send(d0): '"'"'on [0-1]" issue205_on.out
+'
+test_expect_success 'issue#205: query tblade[0-1] reports blade0 once' '
+	$powerman --server-host=$testaddr -q tblade[0-1] >issue205_query.out &&
+	makeoutput "blade0" "" "" >issue205_query.exp &&
+	test_cmp issue205_query.exp issue205_query.out
+'
+test_expect_success 'issue#205: stop powerman daemon' '
+	kill -15 $(cat powermand_issue205.pid) &&
+	wait
+'
+
 test_done
 
 # vi: set ft=sh

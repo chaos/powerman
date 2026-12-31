@@ -52,6 +52,16 @@ test_expect_success 'powerman -q t[3-5] works' '
 	makeoutput "" "t[3-5]" "" >query3.exp &&
 	test_cmp query3.exp query3.out
 '
+test_expect_success 'powerman -q t1 t1 reports t1 once' '
+	$powerman -h $testaddr -q t1 t1 >query_dup.out &&
+	makeoutput "" "t1" "" >query_dup.exp &&
+	test_cmp query_dup.exp query_dup.out
+'
+test_expect_success 'powerman -q t[1-3] t2 reports t2 once' '
+	$powerman -h $testaddr -q t[1-3] t2 >query_dup2.out &&
+	makeoutput "" "t[1-3]" "" >query_dup2.exp &&
+	test_cmp query_dup2.exp query_dup2.out
+'
 test_expect_success 'stop powerman daemon' '
 	kill -15 $(cat powermand.pid) &&
 	wait
