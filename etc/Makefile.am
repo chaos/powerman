@@ -37,7 +37,6 @@ pkgsysconf_DATA = \
 	devices/dli4.dev \
 	devices/eaton-revelation-snmp.dev \
 	devices/eaton-epdu-blue-switched.dev \
-	devices/hp3488.dev \
 	devices/hpilo.dev \
 	devices/hpmp.dev \
 	devices/hpmpblade.dev \
@@ -46,7 +45,6 @@ pkgsysconf_DATA = \
 	devices/ibmbladecenter.dev \
 	devices/icebox.dev \
 	devices/icebox3.dev \
-	devices/ics8064.dev \
 	devices/ilom.dev \
 	devices/lom.dev \
 	devices/ipmi.dev \
