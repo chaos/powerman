@@ -4,9 +4,13 @@ test_description='Check Cyclades PM8, PM10, PM20, PM42 scripts'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-cyclades=$SHARNESS_BUILD_DIRECTORY/t/simulators/cyclades
 pm8dev=$SHARNESS_TEST_SRCDIR/../etc/devices/cyclades-pm8.dev
 pm10dev=$SHARNESS_TEST_SRCDIR/../etc/devices/cyclades-pm10.dev
 pm20dev=$SHARNESS_TEST_SRCDIR/../etc/devices/cyclades-pm20.dev
@@ -29,10 +33,10 @@ test_expect_success 'create powerman.conf with pm8,pm10,pm20,pm42 devices (80 pl
 	include "$pm10dev"
 	include "$pm20dev"
 	include "$pm42dev"
-	device "d0" "pm8" "$cyclades -p pm8 |&"
-	device "d1" "pm10" "$cyclades -p pm10 |&"
-	device "d2" "pm20" "$cyclades -p pm20 |&"
-	device "d3" "pm42" "$cyclades -p pm42 |&"
+	device "d0" "pm8" "$pmsim cyclades-pm8 |&"
+	device "d1" "pm10" "$pmsim cyclades-pm10 |&"
+	device "d2" "pm20" "$pmsim cyclades-pm20 |&"
+	device "d3" "pm42" "$pmsim cyclades-pm42 |&"
 	node "t[0-7]"  "d0"
 	node "t[8-17]" "d1"
 	node "t[18-37]" "d2"

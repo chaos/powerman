@@ -4,9 +4,13 @@ test_description='Check Baytech RPC-28 NC device script'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-baytech=$SHARNESS_BUILD_DIRECTORY/t/simulators/baytech
 rpc28dev=$SHARNESS_TEST_SRCDIR/../etc/devices/baytech-rpc28-nc.dev
 
 # Use port = 11000 + test number
@@ -23,7 +27,7 @@ test_expect_success 'create powerman config with one device (20 plugs)' '
 	cat >powerman.conf <<-EOT
 	listen "$testaddr"
 	include "$rpc28dev"
-	device "b0" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
+	device "b0" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
 	node "t[0-19]" "b0"
 	EOT
 '
@@ -105,14 +109,14 @@ test_expect_success 'create powerman config with 8 devices (160 plugs)' '
 	cat >powerman2.conf <<-EOT
 	listen "$testaddr"
 	include "$rpc28dev"
-	device "b0" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
-	device "b1" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
-	device "b2" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
-	device "b3" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
-	device "b4" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
-	device "b5" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
-	device "b6" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
-	device "b7" "baytech-rpc28-nc" "$baytech -p rpc28-nc |&"
+	device "b0" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
+	device "b1" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
+	device "b2" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
+	device "b3" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
+	device "b4" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
+	device "b5" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
+	device "b6" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
+	device "b7" "baytech-rpc28-nc" "$pmsim baytech-rpc28-nc |&"
 	node "t[0-19]" "b0"
 	node "t[20-39]" "b1"
 	node "t[40-59]" "b2"

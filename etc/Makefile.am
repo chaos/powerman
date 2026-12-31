@@ -10,6 +10,7 @@ pkgsysconfdir = $(sysconfdir)/powerman
 
 pkgsysconf_DATA = \
 	powerman.conf.example \
+	devices/apc-aos6-24.dev \
 	devices/apc7900.dev \
 	devices/apc7900v3.dev \
 	devices/apc7920.dev \
