@@ -11,6 +11,11 @@ devices via a coprocess interface.  The coprocess mechanism has been used
 to extend *powerman* to communicate with devices using other protocols
 such as SNMP, IPMI, Insteon, and Redfish.
 
+*powerman* can also fence nodes in a Pacemaker high availability cluster,
+using the `fence_powerman` agent from
+[ClusterLabs fence-agents](https://github.com/ClusterLabs/fence-agents).
+The agent runs the *powerman* client against a running `powermand`.
+
 *powerman* can control equipment connected using any combination of the
 above methods and provide unified naming for the equipment and parallel
 execution of control actions.
