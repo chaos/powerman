@@ -47,7 +47,9 @@ TESTSCRIPTS = \
 	t0036-diagnostics.t \
 	t0037-cray-ex.t \
 	t0038-cray-ex-rabbit.t \
-	t0039-llnl-el-capitan-cluster.t
+	t0039-llnl-el-capitan-cluster.t \
+	t0040-device-parse.t \
+	t0041-ifon-ifoff.t
 
 # make check runs these TAP tests directly (both scripts and programs)
 TESTS = \
@@ -63,6 +65,7 @@ check-prep:
 EXTRA_DIST= \
 	aggregate-results.sh \
 	sharness.sh \
+	sharness.d \
 	etc/sierra_plugs.conf \
 	etc/mcr_plugs.conf \
 	etc/vpc.dev \

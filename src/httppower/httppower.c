@@ -61,8 +61,7 @@ _make_url(char *str)
     char *myurl = NULL;
 
     if (str && url) {
-        myurl = xmalloc(strlen(url) + strlen(str) + 2);
-        sprintf(myurl, "%s/%s", url, str);
+        myurl = xasprintf("%s/%s", url, str);
     } else if (str && !url) {
         myurl = xstrdup(str);
     } else if (!str && url) {

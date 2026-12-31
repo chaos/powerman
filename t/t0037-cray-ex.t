@@ -9,6 +9,11 @@ powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
 redfishdir=$SHARNESS_BUILD_DIRECTORY/src/redfishpower
 devicesdir=$SHARNESS_TEST_SRCDIR/../etc/devices
 
+if ! test_have_prereq REDFISHPOWER; then
+	skip_all='redfishpower was not configured or built'
+	test_done
+fi
+
 # Use port = 11000 + test number
 # That way there won't be port conflicts with make -j
 testaddr=localhost:11037

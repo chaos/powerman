@@ -65,7 +65,6 @@
 #include "error.h"
 #include "debug.h"
 #include "client_proto.h"
-#include "hprintf.h"
 #include "xtime.h"
 
 /* ExecCtx's are the state for the execution of a block of statements.
@@ -1235,6 +1234,49 @@ static char *_xhostlist_ranged_string(hostlist_t hl)
     return str;
 }
 
+/* Expand a send string from a device script, replacing each %s with
+ * the target (or nothing if there is none) and each %% with %.  Any
+ * other character, including a lone %, is copied as is.  The send
+ * string is not used as a printf format, since it comes from a
+ * configuration file.  Caller must xfree() the result.
+ */
+static char *_expand_send(const char *fmt, const char *target)
+{
+    size_t targetlen = target ? strlen(target) : 0;
+    size_t len = 0;
+    const char *p;
+    char *str, *q;
+
+    for (p = fmt; *p != '\0'; p++) {
+        if (p[0] == '%' && p[1] == 's') {
+            len += targetlen;
+            p++;
+        }
+        else if (p[0] == '%' && p[1] == '%') {
+            len++;
+            p++;
+        }
+        else
+            len++;
+    }
+    str = q = xmalloc(len + 1);
+    for (p = fmt; *p != '\0'; p++) {
+        if (p[0] == '%' && p[1] == 's') {
+            memcpy(q, target ? target : "", targetlen);
+            q += targetlen;
+            p++;
+        }
+        else if (p[0] == '%' && p[1] == '%') {
+            *q++ = '%';
+            p++;
+        }
+        else
+            *q++ = *p;
+    }
+    *q = '\0';
+    return str;
+}
+
 static bool _process_send(Device *dev, Action *act, ExecCtx *e)
 {
     bool finished = false;
@@ -1271,7 +1313,7 @@ static bool _process_send(Device *dev, Action *act, ExecCtx *e)
 
                 hostlist_sort(hl);
                 names = _xhostlist_ranged_string(hl);
-                str = hsprintf(e->cur->u.send.fmt, names);
+                str = _expand_send(e->cur->u.send.fmt, names);
                 xfree (names);
             range_cleanup:
                 if (itr)
@@ -1281,11 +1323,11 @@ static bool _process_send(Device *dev, Action *act, ExecCtx *e)
             }
             else {
                 Plug *plug = list_peek(e->plugs);
-                str = hsprintf(e->cur->u.send.fmt, (plug->name ? plug->name : "[unresolved]"));
+                str = _expand_send(e->cur->u.send.fmt, (plug->name ? plug->name : "[unresolved]"));
             }
         }
         else
-            str = hsprintf(e->cur->u.send.fmt, NULL);
+            str = _expand_send(e->cur->u.send.fmt, NULL);
 
         if (str) {
             written = cbuf_write(dev->to, str, strlen(str), &dropped);

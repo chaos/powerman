@@ -193,17 +193,16 @@ void help(void)
 
 static char *calc_path(const char *lpath, const char *plugname)
 {
-    char *ptr;
+    const char *ptr;
 
     /* assumption, at most one {{plug}} in path */
     if ((ptr = strstr(lpath, "{{plug}}"))) {
-        /* +1 for NUL, -8 for {{plug}}, + strlen(plugname) */
-        char *tmp = xmalloc(strlen(lpath) + 1 - 8 + strlen(plugname));
         int prefixlen = ptr - lpath;
-        strncpy(tmp, lpath, prefixlen);
-        strcpy(tmp + prefixlen, plugname);
-        strcpy(tmp + prefixlen + strlen(plugname), ptr + 8);
-        return tmp;
+        return xasprintf("%.*s%s%s",
+                         prefixlen,
+                         lpath,
+                         plugname,
+                         ptr + strlen("{{plug}}"));
     }
     return xstrdup(lpath);
 }
@@ -333,18 +332,13 @@ static char *resolve_hosts_url(const char *hostname, const char *path)
 {
     char *url;
     char ipstr[INET6_ADDRSTRLEN] = {0};
-    size_t len;
     struct addrinfo *ai;
     struct addrinfo *res = NULL;
     int ret;
     char *ptr;
 
-    if ((ptr = zhashx_lookup(resolve_hosts_cache, hostname))) {
-        len = strlen("https://") + strlen(ptr) + strlen(path) + 2;
-        url = xmalloc(len);
-        sprintf(url, "https://%s/%s", ptr, path);
-        return url;
-    }
+    if ((ptr = zhashx_lookup(resolve_hosts_cache, hostname)))
+        return xasprintf("https://%s/%s", ptr, path);
 
     if ((ret = getaddrinfo(hostname, NULL, NULL, &res)))
         err_exit(false, "getaddrinfo: %s", gai_strerror (ret));
@@ -364,9 +358,7 @@ static char *resolve_hosts_url(const char *hostname, const char *path)
             if (zhashx_insert(resolve_hosts_cache, hostname, xstrdup(ipstr)) < 0)
                 err_exit(false, "zhashx_insert");
 
-            len = strlen("https://") + strlen(ipstr) + strlen(path) + 2;
-            url = xmalloc(len);
-            sprintf(url, "https://%s/%s", ipstr, path);
+            url = xasprintf("https://%s/%s", ipstr, path);
             goto out;
         }
         else if (ai->ai_family == AF_INET6) {
@@ -383,16 +375,13 @@ static char *resolve_hosts_url(const char *hostname, const char *path)
             if (zhashx_insert(resolve_hosts_cache, hostname, xstrdup(ipstr)) < 0)
                 err_exit(false, "zhashx_insert");
 
-            len = strlen("https://") + strlen(ipstr) + strlen(path) + 2;
-            url = xmalloc(len);
-            sprintf(url, "https://%s/%s", ipstr, path);
+            url = xasprintf("https://%s/%s", ipstr, path);
             goto out;
         }
     }
 
     /* couldn't find? use host */
-    url = xmalloc(strlen("https://") + strlen(hostname) + strlen(path) + 2);
-    sprintf(url, "https://%s/%s", hostname, path);
+    url = xasprintf("https://%s/%s", hostname, path);
 out:
     freeaddrinfo(res);
     return url;
@@ -432,8 +421,7 @@ static struct powermsg *powermsg_create(CURLM *mh,
     if (resolve_hosts)
         pm->url = resolve_hosts_url(hostname, path);
     else {
-        pm->url = xmalloc(strlen("https://") + strlen(hostname) + strlen(path) + 2);
-        sprintf(pm->url, "https://%s/%s", hostname, path);
+        pm->url = xasprintf("https://%s/%s", hostname, path);
     }
 
     if (postdata)

@@ -145,10 +145,8 @@ static bool _validate_config(void)
 
     /* if no listen ports, add the default */
     if (list_count(conf_listen) == 0) {
-        char *s = xmalloc(strlen(DFLT_HOSTNAME) + strlen(DFLT_PORT) + 2);
-
-        sprintf(s, "%s:%s", DFLT_HOSTNAME, DFLT_PORT);
-        list_append(conf_listen, s);
+        list_append(conf_listen,
+                    xasprintf("%s:%s", DFLT_HOSTNAME, DFLT_PORT));
     }
     return valid;
 }
