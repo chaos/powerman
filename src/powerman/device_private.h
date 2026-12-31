@@ -152,7 +152,7 @@ typedef struct _device {
 } Device;
 
 typedef enum { ACT_ESUCCESS, ACT_EEXPFAIL, ACT_EABORT, ACT_ECONNECTTIMEOUT,
-               ACT_ELOGINTIMEOUT } ActError;
+               ACT_ELOGINTIMEOUT, ACT_ESTATEUNKNOWN } ActError;
 typedef void (*ActionCB) (int client_id, ActError acterr, const char *fmt, ...)
     __attribute__ ((format (printf, 3, 4)));
 typedef void (*VerbosePrintf) (int client_id, const char *fmt, ...)
