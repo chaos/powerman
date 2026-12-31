@@ -27,6 +27,11 @@ jobs:
             pkg-config \
             python3 \
             ${{matrix.cc}}
+    - name: Install fence_powerman if the release has it
+      run: |
+        if apt-cache show fence-agents-powerman >/dev/null 2>&1; then
+            sudo apt-get install -y fence-agents-powerman
+        fi
     - name: Display configuration
       run: |
         echo "C compiler:"
