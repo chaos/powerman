@@ -9,4 +9,5 @@ apt install \
   flex \
   libsnmp-dev \
   libcurl4-gnutls-dev \
-  libgenders-dev
+  libgenders-dev \
+  python3

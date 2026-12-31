@@ -16,7 +16,7 @@
 	dh $@
 
 override_dh_auto_configure:
-	dh_auto_configure -- --with-systemdsystemunitdir=/lib/systemd/system --with-tcp-wrappers --with-genders --with-httppower --with-redfishpower --with-snmppower
+	dh_auto_configure -- --with-systemdsystemunitdir=/lib/systemd/system --with-tcp-wrappers --with-genders --with-httppower --with-redfishpower --with-snmppower $(if $(filter nocheck,$(DEB_BUILD_OPTIONS)),,--enable-test-simulators)
 
 override_dh_autoreconf:
 	@echo not running autogen.sh on dist product

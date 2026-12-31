@@ -4,9 +4,13 @@ test_description='Check Linux Networx icebox v3 device script'
 
 . `dirname $0`/sharness.sh
 
+if ! test_have_prereq PYSIM; then
+	skip_all='python >= 3.6 is needed for device simulators'
+	test_done
+fi
+
 powermand=$SHARNESS_BUILD_DIRECTORY/src/powerman/powermand
 powerman=$SHARNESS_BUILD_DIRECTORY/src/powerman/powerman
-icebox=$SHARNESS_BUILD_DIRECTORY/t/simulators/icebox
 iceboxdev=$SHARNESS_TEST_SRCDIR/../etc/devices/icebox3.dev
 
 # Use port = 11000 + test number
@@ -23,7 +27,7 @@ test_expect_success 'create powerman.conf with one icebox device (10 plugs)' '
 	cat >powerman.conf <<-EOT
 	listen "$testaddr"
 	include "$iceboxdev"
-	device "i0" "icebox3" "$icebox -p v3 |&"
+	device "i0" "icebox3" "$pmsim icebox-v3 |&"
 	node "t[0-9]" "i0"
 	EOT
 '
@@ -148,22 +152,22 @@ test_expect_success 'create powerman.conf with 16 icebox3 (v4 mode) devices (160
 	cat >powerman2.conf <<-EOT
 	listen "$testaddr"
 	include "$iceboxdev"
-	device "i0" "icebox3" "$icebox -p v4 |&"
-	device "i1" "icebox3" "$icebox -p v4 |&"
-	device "i2" "icebox3" "$icebox -p v4 |&"
-	device "i3" "icebox3" "$icebox -p v4 |&"
-	device "i4" "icebox3" "$icebox -p v4 |&"
-	device "i5" "icebox3" "$icebox -p v4 |&"
-	device "i6" "icebox3" "$icebox -p v4 |&"
-	device "i7" "icebox3" "$icebox -p v4 |&"
-	device "i8" "icebox3" "$icebox -p v4 |&"
-	device "i9" "icebox3" "$icebox -p v4 |&"
-	device "i10" "icebox3" "$icebox -p v4 |&"
-	device "i11" "icebox3" "$icebox -p v4 |&"
-	device "i12" "icebox3" "$icebox -p v4 |&"
-	device "i13" "icebox3" "$icebox -p v4 |&"
-	device "i14" "icebox3" "$icebox -p v4 |&"
-	device "i15" "icebox3" "$icebox -p v4 |&"
+	device "i0" "icebox3" "$pmsim icebox-v4 |&"
+	device "i1" "icebox3" "$pmsim icebox-v4 |&"
+	device "i2" "icebox3" "$pmsim icebox-v4 |&"
+	device "i3" "icebox3" "$pmsim icebox-v4 |&"
+	device "i4" "icebox3" "$pmsim icebox-v4 |&"
+	device "i5" "icebox3" "$pmsim icebox-v4 |&"
+	device "i6" "icebox3" "$pmsim icebox-v4 |&"
+	device "i7" "icebox3" "$pmsim icebox-v4 |&"
+	device "i8" "icebox3" "$pmsim icebox-v4 |&"
+	device "i9" "icebox3" "$pmsim icebox-v4 |&"
+	device "i10" "icebox3" "$pmsim icebox-v4 |&"
+	device "i11" "icebox3" "$pmsim icebox-v4 |&"
+	device "i12" "icebox3" "$pmsim icebox-v4 |&"
+	device "i13" "icebox3" "$pmsim icebox-v4 |&"
+	device "i14" "icebox3" "$pmsim icebox-v4 |&"
+	device "i15" "icebox3" "$pmsim icebox-v4 |&"
 	node "t[0-9]"   "i0"
 	node "t[10-19]" "i1"
 	node "t[20-29]" "i2"

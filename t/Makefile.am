@@ -1,4 +1,5 @@
-AM_TESTS_ENVIRONMENT =
+AM_TESTS_ENVIRONMENT = \
+	PYTHON='$(PYTHON)'; export PYTHON;
 
 TEST_EXTENSIONS = .t
 T_LOG_DRIVER = env AM_TAP_AWK='$(AWK)' $(SHELL) \
@@ -39,7 +40,6 @@ TESTSCRIPTS = \
 	t0028-issues.t \
 	t0029-redfish.t \
 	t0030-heartbeat-stonith.t \
-	t0031-llnl-mcr-cluster.t \
 	t0032-list.t \
 	t0033-valgrind.t \
 	t0034-redfishpower.t \
@@ -49,7 +49,8 @@ TESTSCRIPTS = \
 	t0038-cray-ex-rabbit.t \
 	t0039-llnl-el-capitan-cluster.t \
 	t0040-device-parse.t \
-	t0041-ifon-ifoff.t
+	t0041-ifon-ifoff.t \
+	t0043-fence-powerman.t
 
 # make check runs these TAP tests directly (both scripts and programs)
 TESTS = \
@@ -57,7 +58,8 @@ TESTS = \
 
 dist_check_SCRIPTS = \
 	$(TESTSCRIPTS) \
-	scripts/pm-sim.sh
+	scripts/pm-sim.sh \
+	simulators/pmsim.py
 
 check-prep:
 	$(MAKE)
@@ -67,70 +69,11 @@ EXTRA_DIST= \
 	sharness.sh \
 	sharness.d \
 	etc/sierra_plugs.conf \
-	etc/mcr_plugs.conf \
 	etc/vpc.dev \
+	etc/valgrind.supp \
 	etc/redfishpower-setplugs.dev \
 	etc/redfishpower-setpath.dev \
 	etc/redfishpower-plugsub.dev \
 	etc/redfishpower-plugsub-blades.dev \
 	etc/redfishpower-parents-2-levels.dev \
 	etc/redfishpower-parents-3-levels.dev
-
-
-AM_CFLAGS = @WARNING_CFLAGS@
-
-AM_CPPFLAGS = \
-	-I$(top_srcdir)/src/libcommon \
-	-I$(top_srcdir)/src/liblsd \
-	-I$(top_srcdir)/src/powerman
-
-common_ldadd = \
-	$(top_builddir)/src/liblsd/liblsd.la \
-	$(top_builddir)/src/libcommon/libcommon.la
-
-check_PROGRAMS = \
-	simulators/vpcd \
-	simulators/baytech \
-	simulators/icebox \
-	simulators/dli \
-	simulators/cyclades \
-	simulators/ipmipower \
-	simulators/ilom \
-	simulators/lom \
-	simulators/swpdu \
-	simulators/openbmc-httppower \
-	simulators/redfish-httppower
-
-
-simulators_vpcd_SOURCES = simulators/vpcd.c
-simulators_vpcd_LDADD = $(common_ldadd)
-
-simulators_baytech_SOURCES = simulators/baytech.c
-simulators_baytech_LDADD = $(common_ldadd)
-
-simulators_icebox_SOURCES = simulators/icebox.c
-simulators_icebox_LDADD = $(common_ldadd)
-
-simulators_swpdu_SOURCES = simulators/swpdu.c
-simulators_swpdu_LDADD = $(common_ldadd)
-
-simulators_dli_SOURCES = simulators/dli.c
-simulators_dli_LDADD = $(common_ldadd)
-
-simulators_ilom_SOURCES = simulators/ilom.c
-simulators_ilom_LDADD = $(common_ldadd)
-
-simulators_lom_SOURCES = simulators/lom.c
-simulators_lom_LDADD = $(common_ldadd)
-
-simulators_cyclades_SOURCES = simulators/cyclades.c
-simulators_cyclades_LDADD = $(common_ldadd)
-
-simulators_ipmipower_SOURCES = simulators/ipmipower.c
-simulators_ipmipower_LDADD = $(common_ldadd)
-
-simulators_openbmc_httppower_SOURCES = simulators/openbmc-httppower.c
-simulators_openbmc_httppower_LDADD = $(common_ldadd)
-
-simulators_redfish_httppower_SOURCES = simulators/redfish-httppower.c
-simulators_redfish_httppower_LDADD = $(common_ldadd)
